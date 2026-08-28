@@ -1066,6 +1066,7 @@ public class TileCustomAEMixedInputBus extends TileColorableMachineComponent imp
             aeFailureReporter.clear();
             return success ? TickRateModulation.FASTER : TickRateModulation.SLOWER;
         } catch (GridAccessException e) {
+            markAllSlotsChanged();
             aeFailureReporter.report("custom mixed input tick", e);
             return TickRateModulation.IDLE;
         } finally {
@@ -1924,6 +1925,7 @@ public class TileCustomAEMixedInputBus extends TileColorableMachineComponent imp
             long network = extracted == null ? 0L : Math.max(0L, extracted.getStackSize());
             return LongRequirementAmounts.saturatedAdd(local, Math.min(remaining, network));
         } catch (GridAccessException | RuntimeException e) {
+            aeFailureReporter.report("custom mixed input long fluid transfer", e);
             return local;
         }
     }
@@ -2071,6 +2073,7 @@ public class TileCustomAEMixedInputBus extends TileColorableMachineComponent imp
             long network = extracted == null ? 0L : Math.max(0L, extracted.getStackSize());
             return LongRequirementAmounts.saturatedAdd(local, Math.min(remaining, network));
         } catch (GridAccessException | RuntimeException e) {
+            aeFailureReporter.report("custom mixed input long gas transfer", e);
             return local;
         }
     }

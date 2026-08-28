@@ -343,6 +343,7 @@ public class TileCustomMEItemInputBus extends MEItemInputBus {
             aeFailureReporter.clear();
             return successAtLeastOnce ? TickRateModulation.FASTER : TickRateModulation.SLOWER;
         } catch (GridAccessException e) {
+            markAllActiveSlotsChanged();
             aeFailureReporter.report("custom ME item input tick", e);
             return TickRateModulation.IDLE;
         } finally {
@@ -442,6 +443,14 @@ public class TileCustomMEItemInputBus extends MEItemInputBus {
             }
         }
         return false;
+    }
+
+    private void markAllActiveSlotsChanged() {
+        ensureCustomSlotTrackingCapacity(getActiveSlotBound());
+        int bound = Math.min(getActiveSlotBound(), changedSlots.length);
+        for (int i = 0; i < bound; i++) {
+            changedSlots[i] = true;
+        }
     }
 
     private static int resolveInitialSlotCount() {
