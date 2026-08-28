@@ -24,6 +24,7 @@ import appeng.util.Platform;
 import com.fushu.mmceguiext.api.machine.IMultiMachineComponentProvider;
 import com.fushu.mmceguiext.common.block.BlockCustomAEMixedOutputBus;
 import com.fushu.mmceguiext.common.item.ItemBlockCustomAEMixedOutputBus;
+import com.fushu.mmceguiext.common.integration.ae.AENetworkFailureReporter;
 import com.fushu.mmceguiext.common.registry.CustomAEMixedOutputBusRegistry;
 import com.fushu.mmceguiext.common.registry.CustomCapacityCardRegistry;
 import com.fushu.mmceguiext.common.util.CustomIdValidator;
@@ -115,6 +116,7 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
     private long lastFullFluidCheckTick = 0;
     private long lastFullGasCheckTick = 0;
     private boolean inTick = false;
+    private final AENetworkFailureReporter aeFailureReporter = new AENetworkFailureReporter();
     private int currentFluidCapacity = FLUID_TANK_CAPACITY;
     private int currentGasCapacity = GAS_TANK_CAPACITY;
 
@@ -825,7 +827,9 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
             success |= tickItems();
             success |= tickFluids();
             success |= tickGases();
+            aeFailureReporter.clear();
         } catch (GridAccessException ignored) {
+            aeFailureReporter.report("custom mixed output tick", ignored);
             return TickRateModulation.IDLE;
         } finally {
             this.inTick = false;
@@ -1115,6 +1119,7 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
             pushFluidOverflowToAE(fluidInv);
             pushGasOverflowToAE(gasInv);
         } catch (GridAccessException ignored) {
+            aeFailureReporter.report("custom mixed output overflow rebalance", ignored);
         }
     }
 
@@ -1162,6 +1167,7 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
             try {
                 proxy.getTick().alertDevice(proxy.getNode());
             } catch (GridAccessException ignored) {
+                aeFailureReporter.report("custom mixed output alert", ignored);
             }
         }
         super.markNoUpdate();
@@ -1194,7 +1200,7 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
         try {
             this.proxy.getTick().alertDevice(this.proxy.getNode());
         } catch (GridAccessException ignored) {
-            // The next periodic full check will retry if the grid is not ready yet.
+            aeFailureReporter.report("custom mixed output grid change alert", ignored);
         }
     }
 

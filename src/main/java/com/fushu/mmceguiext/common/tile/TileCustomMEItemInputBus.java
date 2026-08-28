@@ -8,6 +8,7 @@ import appeng.api.storage.data.IAEItemStack;
 import appeng.me.GridAccessException;
 import appeng.util.Platform;
 import com.fushu.mmceguiext.common.registry.CustomAEItemInputBusRegistry;
+import com.fushu.mmceguiext.common.integration.ae.AENetworkFailureReporter;
 import com.fushu.mmceguiext.common.requirement.LongRequirementAmounts;
 import com.fushu.mmceguiext.common.util.CustomIdValidator;
 import github.kasuminova.mmce.common.tile.MEItemInputBus;
@@ -35,6 +36,7 @@ public class TileCustomMEItemInputBus extends MEItemInputBus {
     private int activeSlots = 16;
     private final IItemHandlerModifiable activeExternalHandler = new ActiveItemHandler(true, false);
     private final IItemHandlerModifiable activeRecipeHandler = new ActiveItemHandler(true, true);
+    private final AENetworkFailureReporter aeFailureReporter = new AENetworkFailureReporter();
 
     public void setDefinitionId(@Nullable String id) {
         String sanitized = CustomIdValidator.sanitizeResourceLocation(id);
@@ -334,13 +336,14 @@ public class TileCustomMEItemInputBus extends MEItemInputBus {
                     } else {
                         getInternalInventory().setStackInSlot(slot, ItemUtils.copyStackWithSize(invStack, invStack.getCount() - countToExtract + stack.getCount()));
                     }
-                    successAtLeastOnce = true;
+                    successAtLeastOnce |= stack.getCount() != countToExtract;
                 }
             }
 
+            aeFailureReporter.clear();
             return successAtLeastOnce ? TickRateModulation.FASTER : TickRateModulation.SLOWER;
         } catch (GridAccessException e) {
-            changedSlots = new boolean[changedSlots.length];
+            aeFailureReporter.report("custom ME item input tick", e);
             return TickRateModulation.IDLE;
         } finally {
             inTick = false;
@@ -425,7 +428,7 @@ public class TileCustomMEItemInputBus extends MEItemInputBus {
             try {
                 proxy.getTick().alertDevice(proxy.getNode());
             } catch (GridAccessException e) {
-                // NO-OP
+                aeFailureReporter.report("custom ME item input alert", e);
             }
         }
         super.markNoUpdate();
