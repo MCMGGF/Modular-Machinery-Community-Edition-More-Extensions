@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "com.fushu.mmce"
-version = "1.4.1"
+version = "1.4.2-beta.1"
 
 base {
     archivesName.set("Modular-Machinery-Community-Edition-More-Extensions")
