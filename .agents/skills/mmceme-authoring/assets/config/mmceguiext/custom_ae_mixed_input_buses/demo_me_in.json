@@ -1,0 +1,19 @@
+{
+  "id": "demo_me_in",
+  "displayName": "ME 混合输入总线",
+  "guiBackgroundTexture": "modularmachinery:textures/gui/mefluidinputbus.png",
+  "backgroundTextureWidth": 256, "backgroundTextureHeight": 256,
+  "gui": {
+    "width": 212, "height": 231,
+    "components": [
+      {"type": "slot", "role": "item_config", "index": 0, "x": 8, "y": 35},
+      {"type": "slot", "role": "item_storage", "index": 0, "x": 8, "y": 53},
+      {"type": "slot", "role": "fluid_config", "index": 0, "x": 44, "y": 35},
+      {"type": "tank", "role": "fluid_storage", "index": 0, "x": 44, "y": 53, "width": 16, "height": 68},
+      {"type": "slot", "role": "gas_config", "index": 0, "x": 80, "y": 35},
+      {"type": "tank", "role": "gas_storage", "index": 0, "x": 80, "y": 53, "width": 16, "height": 68},
+      {"type": "slot", "role": "capacity_card", "index": 0, "x": 187, "y": 8},
+      {"type": "player_inventory", "x": 0, "y": 149}
+    ]
+  }
+}

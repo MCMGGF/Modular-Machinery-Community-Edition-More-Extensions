@@ -223,6 +223,7 @@ public class ClientGuiEventHandler {
             || isCustomInt(style.threadVisibleRows, DEFAULT_THREAD_VISIBLE_ROWS)
             || isCustomInt(style.threadRowWidth, DEFAULT_THREAD_ROW_WIDTH)
             || isCustomInt(style.threadRowHeight, DEFAULT_THREAD_ROW_HEIGHT)
+            || hasCustomThreadSlotLayout(style)
             || MMCEGuiExtConfig.factoryController.threadQueueX != DEFAULT_THREAD_QUEUE_X
             || MMCEGuiExtConfig.factoryController.threadQueueY != DEFAULT_THREAD_QUEUE_Y
             || MMCEGuiExtConfig.factoryController.threadScrollbarX != DEFAULT_THREAD_SCROLLBAR_X
@@ -230,7 +231,20 @@ public class ClientGuiEventHandler {
             || MMCEGuiExtConfig.factoryController.queueVisibleRows != DEFAULT_THREAD_VISIBLE_ROWS
             || MMCEGuiExtConfig.factoryController.threadRowWidth != DEFAULT_THREAD_ROW_WIDTH
             || MMCEGuiExtConfig.factoryController.threadRowHeight != DEFAULT_THREAD_ROW_HEIGHT
+            || hasGlobalThreadSlotLayout()
             || hasCustomThreadScrollbar(style);
+    }
+
+    private boolean hasCustomThreadSlotLayout(MachineGuiStyleManager.ControllerStyle style) {
+        return (style.threadLayout != null && !style.threadLayout.trim().isEmpty())
+            || (style.threadSlots != null && !style.threadSlots.isEmpty());
+    }
+
+    private boolean hasGlobalThreadSlotLayout() {
+        String layout = MMCEGuiExtConfig.factoryController.threadLayout;
+        boolean customLayout = layout != null && !"queue".equalsIgnoreCase(layout.trim()) && !layout.trim().isEmpty();
+        String[] slots = MMCEGuiExtConfig.factoryController.threadSlots;
+        return customLayout || (slots != null && slots.length > 0);
     }
 
     private boolean hasCustomThreadScrollbar(MachineGuiStyleManager.ControllerStyle style) {

@@ -1,0 +1,7 @@
+{
+  "id": "demo_me_items",
+  "displayName": "双槽 ME 物品输入总线",
+  "configSlots": [{"x": 8, "y": 35}, {"x": 26, "y": 35}],
+  "storageSlots": [{"x": 98, "y": 35}, {"x": 116, "y": 35}],
+  "playerInventoryX": 8, "playerInventoryY": 123, "playerHotbarY": 181
+}

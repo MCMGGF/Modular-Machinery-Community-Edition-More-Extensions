@@ -4,6 +4,7 @@ import com.fushu.mmceguiext.MMCEGuiExt;
 import com.fushu.mmceguiext.MMCEGuiExtConfig;
 import com.fushu.mmceguiext.api.gui.IMachineGuiStyleProvider;
 import com.fushu.mmceguiext.client.config.MachineGuiStyleManager;
+import com.fushu.mmceguiext.client.config.TextAppearanceStyle;
 import com.fushu.mmceguiext.client.config.ProgressBarStyleSupport;
 import com.fushu.mmceguiext.common.network.PktControllerButtonAction;
 import com.fushu.mmceguiext.common.network.PktControllerSmartInterfaceUpdate;
@@ -29,6 +30,7 @@ import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.MathHelper;
 import org.lwjgl.input.Mouse;
 import org.lwjgl.input.Keyboard;
+import org.lwjgl.opengl.GL11;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -60,6 +62,8 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
     private static final int PLAYER_INVENTORY_MASK_COLOR = 0xFF555555;
     private static final double FONT_SCALE = 0.72D;
 
+    // guicontroller_large.png occupies the top-left 176 x 213 of a 256 px atlas.
+    private static final int DEFAULT_TEXTURE_SIZE = 256;
     private static final ResourceLocation DEFAULT_BACKGROUND = new ResourceLocation(
         ModularMachinery.MODID,
         "textures/gui/guicontroller_large.png"
@@ -150,6 +154,12 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
     private int modalSubGuiDragY = 0;
     private int modalSubGuiDragWidth = 0;
     private int modalSubGuiDragHeight = 0;
+    private boolean passThroughModalPress;
+    private boolean modalSubGuiCloseOnOutsideClick = false;
+    private boolean modalSubGuiConsumeOutsideClick = true;
+    private boolean modalSubGuiMask = false;
+    private int modalSubGuiMaskColor = 0x60000000;
+    private boolean modalSubGuiClampToScreen = true;
     @Nullable
     private CustomSlider draggingSlider = null;
 
@@ -339,8 +349,7 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
         MMCEGuiExtConfig.MachineController cfg = MMCEGuiExtConfig.machineController;
         if (isUsingDefaultBackground(cfg)) {
-            this.mc.getTextureManager().bindTexture(DEFAULT_BACKGROUND);
-            Gui.drawModalRectWithCustomSizedTexture(guiLeft, guiTop, 0, 0, BASE_WIDTH, BASE_HEIGHT, BASE_WIDTH, BASE_HEIGHT);
+            drawDefaultControllerBackground();
             if (getHidePlayerInventory(cfg)) {
                 maskPlayerInventoryArea();
             }
@@ -387,8 +396,7 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
             }
         } else {
             if (!hideDefaultBackground) {
-                this.mc.getTextureManager().bindTexture(DEFAULT_BACKGROUND);
-                Gui.drawModalRectWithCustomSizedTexture(guiLeft, guiTop, 0, 0, BASE_WIDTH, BASE_HEIGHT, BASE_WIDTH, BASE_HEIGHT);
+                drawDefaultControllerBackground();
             }
             if (this.renderWidth > BASE_WIDTH || this.renderHeight > BASE_HEIGHT) {
                 drawExtensionFallback();
@@ -582,8 +590,12 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
 
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int mouseButton) throws IOException {
-        if (!this.subGuiContextSwitching && hasActiveModalSubGui() && handleTopModalMouseClicked(mouseX, mouseY, mouseButton)) {
-            return;
+        this.passThroughModalPress = false;
+        if (!this.subGuiContextSwitching && hasActiveModalSubGui()) {
+            if (handleTopModalMouseClicked(mouseX, mouseY, mouseButton)) {
+                return;
+            }
+            this.passThroughModalPress = true;
         }
         if (this.guiScaleMode) {
             mouseX = toLogicalMouseX(mouseX);
@@ -622,7 +634,7 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
 
     @Override
     protected void mouseReleased(int mouseX, int mouseY, int state) {
-        if (!this.subGuiContextSwitching && hasActiveModalSubGui()) {
+        if (!this.passThroughModalPress && !this.subGuiContextSwitching && hasActiveModalSubGui()) {
             handleTopModalMouseReleased(mouseX, mouseY, state);
             return;
         }
@@ -637,7 +649,7 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
 
     @Override
     protected void mouseClickMove(int mouseX, int mouseY, int clickedMouseButton, long timeSinceLastClick) {
-        if (!this.subGuiContextSwitching && hasActiveModalSubGui()) {
+        if (!this.passThroughModalPress && !this.subGuiContextSwitching && hasActiveModalSubGui()) {
             handleTopModalMouseClickMove(mouseX, mouseY, clickedMouseButton, timeSinceLastClick);
             return;
         }
@@ -682,11 +694,17 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
     }
 
     private GuiButton createGuiButton(int id, int x, int y, int width, int height, String label) {
-        float spacing = resolveDefaultCharSpacing();
-        if (spacing == 0.0F) {
+        return createGuiButton(id, x, y, width, height, label, null);
+    }
+
+    private GuiButton createGuiButton(int id, int x, int y, int width, int height, String label,
+                                      @Nullable TextAppearanceStyle style) {
+        float spacing = GuiRenderUtils.getEffectiveCharSpacing(style, resolveDefaultCharSpacing());
+        if (spacing == 0.0F && style == null) {
             return new GuiButton(id, x, y, width, height, label);
         }
         return GuiTexturedButton.builder(id, x, y, width, height, label)
+            .textStyle(style)
             .charSpacing(spacing)
             .build();
     }
@@ -904,17 +922,8 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
             if (value == null || value.isEmpty()) {
                 continue;
             }
-            int color = text.color == null ? 0xFFFFFF : text.color.intValue();
-            float scale = text.scale == null ? 1.0F : Math.max(0.05F, text.scale.floatValue());
-            boolean shadow = text.shadow == null || text.shadow.booleanValue();
-            float charSpacing = resolveCharSpacing(text.charSpacing);
-            int alignedX = GuiRenderUtils.resolveAlignedTextX(text.x, Math.round(getTextWidth(value, charSpacing) * scale), text.align);
-            GlStateManager.pushMatrix();
-            GlStateManager.scale(scale, scale, 1.0F);
-            int drawX = MathHelper.floor((float) (alignedX / scale));
-            int drawY = MathHelper.floor((float) (text.y / scale));
-            drawStringWithSpacing(value, drawX, drawY, color, shadow, charSpacing);
-            GlStateManager.popMatrix();
+            GuiRenderUtils.drawTextWithStyle(this.fontRenderer, value, text.x, text.y, text.textStyle,
+                0xFFFFFF, true, resolveDefaultCharSpacing());
         }
     }
 
@@ -1112,6 +1121,12 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
         drawRect(x, y + height - 1, x + width, y + height, color);
         drawRect(x, y, x + 1, y + height, color);
         drawRect(x + width - 1, y, x + width, y + height, color);
+    }
+
+    private void drawDefaultControllerBackground() {
+        this.mc.getTextureManager().bindTexture(DEFAULT_BACKGROUND);
+        Gui.drawModalRectWithCustomSizedTexture(guiLeft, guiTop, 0, 0, BASE_WIDTH, BASE_HEIGHT,
+            DEFAULT_TEXTURE_SIZE, DEFAULT_TEXTURE_SIZE);
     }
 
     private void drawExtensionFallback() {
@@ -2183,6 +2198,10 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
             int offsetY = subGui != null && subGui.y != null ? subGui.y.intValue() : 8;
             this.guiLeft = parentLeft + offsetX;
             this.guiTop = parentTop + offsetY;
+            if (subGui != null && Boolean.TRUE.equals(subGui.clampToScreen)) {
+                this.guiLeft = MathHelper.clamp(this.guiLeft, 0, Math.max(0, this.width - this.renderWidth));
+                this.guiTop = MathHelper.clamp(this.guiTop, 0, Math.max(0, this.height - this.renderHeight));
+            }
         } else if (this.guiScaleMode) {
             this.guiLeft = 0;
             this.guiTop = 0;
@@ -2222,7 +2241,14 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
             return;
         }
         final RuntimeGuiState modalState = getTopModalSubGui();
-        drawGradientRect(0, 0, this.width, this.height, 0x60000000, 0x60000000);
+        // GuiContainer restores item lighting before the overlay is drawn.
+        boolean wasLit = GL11.glIsEnabled(GL11.GL_LIGHTING);
+        GlStateManager.disableLighting();
+        if (modalState.modalSubGuiMask) {
+            resetModalSubGuiRenderState();
+            drawGradientRect(0, 0, this.width, this.height, modalState.modalSubGuiMaskColor, modalState.modalSubGuiMaskColor);
+        }
+        resetModalSubGuiRenderState();
         GlStateManager.disableDepth();
         GlStateManager.depthMask(false);
         try {
@@ -2233,14 +2259,21 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
                     int localMouseY = mouseY - guiTop;
                     drawGuiContainerBackgroundLayer(partialTicks, localMouseX, localMouseY);
                     GlStateManager.pushMatrix();
-                    GlStateManager.translate((float) guiLeft, (float) guiTop, 0.0F);
-                    drawGuiContainerForegroundLayer(localMouseX, localMouseY);
-                    GlStateManager.popMatrix();
+                    try {
+                        GlStateManager.translate((float) guiLeft, (float) guiTop, 0.0F);
+                        drawGuiContainerForegroundLayer(localMouseX, localMouseY);
+                    } finally {
+                        GlStateManager.popMatrix();
+                    }
                 }
             });
         } finally {
             GlStateManager.depthMask(true);
             GlStateManager.enableDepth();
+            if (wasLit) {
+                GlStateManager.enableLighting();
+            }
+            resetModalSubGuiRenderState();
         }
     }
 
@@ -2249,15 +2282,19 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
         if (wheel == 0) {
             return false;
         }
-        withRuntimeState(getTopModalSubGui(), new Runnable() {
+        RuntimeGuiState topModal = getTopModalSubGui();
+        final int eventMouseX = Mouse.getEventX() * this.width / this.mc.displayWidth;
+        final int eventMouseY = this.height - Mouse.getEventY() * this.height / this.mc.displayHeight - 1;
+        if (!topModal.getBounds().contains(eventMouseX, eventMouseY)) {
+            return topModal.modalSubGuiConsumeOutsideClick;
+        }
+        withRuntimeState(topModal, new Runnable() {
             @Override
             public void run() {
                 if (isUsingDefaultBackground(MMCEGuiExtConfig.machineController)) {
                     return;
                 }
-                int mouseX = Mouse.getEventX() * width / mc.displayWidth;
-                int mouseY = height - Mouse.getEventY() * height / mc.displayHeight - 1;
-                String panelId = findHoveredPanelId(mouseX, mouseY, getActivePanels(MMCEGuiExtConfig.machineController));
+                String panelId = findHoveredPanelId(eventMouseX, eventMouseY, getActivePanels(MMCEGuiExtConfig.machineController));
                 if (panelId == null) {
                     return;
                 }
@@ -2272,8 +2309,15 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
     }
 
     private boolean handleTopModalMouseClicked(final int mouseX, final int mouseY, final int mouseButton) {
+        RuntimeGuiState topModal = getTopModalSubGui();
+        if (!topModal.getBounds().contains(mouseX, mouseY)) {
+            if (topModal.modalSubGuiCloseOnOutsideClick) {
+                return closeActiveModalSubGui();
+            }
+            return topModal.modalSubGuiConsumeOutsideClick;
+        }
         final boolean[] handled = new boolean[] {true};
-        withRuntimeState(getTopModalSubGui(), new Runnable() {
+        withRuntimeState(topModal, new Runnable() {
             @Override
             public void run() {
                 if (handleCustomButtonMouseClicked(mouseX, mouseY, mouseButton)) {
@@ -2366,6 +2410,12 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
     }
 
     private void updateModalSubGuiPosition(int left, int top) {
+        if (this.modalSubGuiClampToScreen) {
+            int maxLeft = Math.max(0, this.width - Math.max(1, this.renderWidth));
+            int maxTop = Math.max(0, this.height - Math.max(1, this.renderHeight));
+            left = MathHelper.clamp(left, 0, maxLeft);
+            top = MathHelper.clamp(top, 0, maxTop);
+        }
         int deltaX = left - this.guiLeft;
         int deltaY = top - this.guiTop;
         if (deltaX == 0 && deltaY == 0) {
@@ -2399,6 +2449,18 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
                 moveButton(editor.apply, deltaX, deltaY);
             }
         }
+    }
+
+    private static void resetModalSubGuiRenderState() {
+        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+        GlStateManager.enableTexture2D();
+        GlStateManager.enableBlend();
+        GlStateManager.tryBlendFuncSeparate(
+            GlStateManager.SourceFactor.SRC_ALPHA,
+            GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
+            GlStateManager.SourceFactor.ONE,
+            GlStateManager.DestFactor.ZERO
+        );
     }
 
     private static void moveTextField(@Nullable GuiTextField textField, int deltaX, int deltaY) {
@@ -2527,6 +2589,11 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
         this.modalSubGuiDragY = subGui.dragY == null ? 0 : subGui.dragY.intValue();
         this.modalSubGuiDragWidth = subGui.dragWidth == null ? 0 : subGui.dragWidth.intValue();
         this.modalSubGuiDragHeight = subGui.dragHeight == null ? 0 : subGui.dragHeight.intValue();
+        this.modalSubGuiCloseOnOutsideClick = Boolean.TRUE.equals(subGui.closeOnOutsideClick);
+        this.modalSubGuiConsumeOutsideClick = subGui.consumeOutsideClick == null || subGui.consumeOutsideClick.booleanValue();
+        this.modalSubGuiMask = subGui.modalMask == null || subGui.modalMask.booleanValue();
+        this.modalSubGuiMaskColor = subGui.modalMaskColor == null ? 0x60000000 : subGui.modalMaskColor.intValue();
+        this.modalSubGuiClampToScreen = subGui.clampToScreen == null || subGui.clampToScreen.booleanValue();
         RuntimeGuiState built = captureRuntimeState(normalizeSubGuiId(subGui.id), modal);
         applyRuntimeState(previous);
         return built;
@@ -2575,6 +2642,11 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
         state.modalSubGuiDragY = this.modalSubGuiDragY;
         state.modalSubGuiDragWidth = this.modalSubGuiDragWidth;
         state.modalSubGuiDragHeight = this.modalSubGuiDragHeight;
+        state.modalSubGuiCloseOnOutsideClick = this.modalSubGuiCloseOnOutsideClick;
+        state.modalSubGuiConsumeOutsideClick = this.modalSubGuiConsumeOutsideClick;
+        state.modalSubGuiMask = this.modalSubGuiMask;
+        state.modalSubGuiMaskColor = this.modalSubGuiMaskColor;
+        state.modalSubGuiClampToScreen = this.modalSubGuiClampToScreen;
         state.draggingSlider = this.draggingSlider;
         state.smartInterfaceEditorInput = this.smartInterfaceEditorInput;
         state.smartInterfacePrevButton = this.smartInterfacePrevButton;
@@ -2634,6 +2706,11 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
         this.modalSubGuiDragY = state.modalSubGuiDragY;
         this.modalSubGuiDragWidth = state.modalSubGuiDragWidth;
         this.modalSubGuiDragHeight = state.modalSubGuiDragHeight;
+        this.modalSubGuiCloseOnOutsideClick = state.modalSubGuiCloseOnOutsideClick;
+        this.modalSubGuiConsumeOutsideClick = state.modalSubGuiConsumeOutsideClick;
+        this.modalSubGuiMask = state.modalSubGuiMask;
+        this.modalSubGuiMaskColor = state.modalSubGuiMaskColor;
+        this.modalSubGuiClampToScreen = state.modalSubGuiClampToScreen;
         this.draggingSlider = state.draggingSlider;
         this.smartInterfaceEditorInput = state.smartInterfaceEditorInput;
         this.smartInterfacePrevButton = state.smartInterfacePrevButton;
@@ -2867,6 +2944,10 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
             editor.showControls = style.showControls == null || style.showControls.booleanValue();
             editor.inputBackground = style.inputBackground == null || style.inputBackground.booleanValue();
             editor.title = style.title;
+            editor.titleTextStyle = style.titleTextStyle;
+            editor.infoTextStyle = style.infoTextStyle;
+            editor.controlTextStyle = style.controlTextStyle;
+            editor.inputTextStyle = style.inputTextStyle;
             editor.priority = style.priority == null ? DEFAULT_SMART_EDITOR_PRIORITY : style.priority.intValue();
             editor.page = normalizePageIdOrNull(style.page);
 
@@ -2880,20 +2961,23 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
             editor.y = editorY;
             editor.inputWidth = inputWidth;
             int leftControls = editor.showControls ? (SMART_EDITOR_BUTTON_W * 2 + 3) : 0;
-            editor.input = new GuiTextField(0, this.fontRenderer, absX + leftControls, absY, inputWidth, SMART_EDITOR_INPUT_H);
+            editor.input = editor.inputTextStyle == null
+                ? new GuiTextField(0, this.fontRenderer, absX + leftControls, absY, inputWidth, SMART_EDITOR_INPUT_H)
+                : new StyledEditorTextField(this.fontRenderer, absX + leftControls, absY, inputWidth, SMART_EDITOR_INPUT_H,
+                    editor.inputTextStyle, resolveDefaultCharSpacing());
             editor.input.setEnableBackgroundDrawing(editor.inputBackground);
             editor.input.setMaxStringLength(1024);
 
             if (editor.showControls) {
-                editor.prev = createGuiButton(buttonId++, absX, absY, SMART_EDITOR_BUTTON_W, SMART_EDITOR_BUTTON_H, "<");
-                editor.next = createGuiButton(buttonId++, absX + SMART_EDITOR_BUTTON_W + 1, absY, SMART_EDITOR_BUTTON_W, SMART_EDITOR_BUTTON_H, ">");
+                editor.prev = createGuiButton(buttonId++, absX, absY, SMART_EDITOR_BUTTON_W, SMART_EDITOR_BUTTON_H, "<", editor.controlTextStyle);
+                editor.next = createGuiButton(buttonId++, absX + SMART_EDITOR_BUTTON_W + 1, absY, SMART_EDITOR_BUTTON_W, SMART_EDITOR_BUTTON_H, ">", editor.controlTextStyle);
                 editor.apply = createGuiButton(
                     buttonId++,
                     absX + leftControls + inputWidth + 2,
                     absY,
                     SMART_EDITOR_APPLY_W,
                     SMART_EDITOR_BUTTON_H,
-                    "OK"
+                    "OK", editor.controlTextStyle
                 );
             }
             syncCustomSmartEditorInput(editor);
@@ -3301,10 +3385,13 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
                         .replace("{index}", Integer.toString(index))
                         .replace("{count}", Integer.toString(count))
                         .replace("{key}", activeKey);
-                drawStringWithShadow(title, editor.x, editor.y - 10, 0xE0E0E0);
+                GuiRenderUtils.drawTextWithStyle(this.fontRenderer, title, editor.x, editor.y - 10,
+                    editor.titleTextStyle, 0xE0E0E0, true, resolveDefaultCharSpacing());
             }
             if (editor.showInfo) {
-                drawStringWithShadow("Key: " + activeKey, editor.x, editor.y + SMART_EDITOR_INPUT_H + 2, 0xBFD3FF);
+                String info = "Key: " + activeKey;
+                GuiRenderUtils.drawTextWithStyle(this.fontRenderer, info, editor.x, editor.y + SMART_EDITOR_INPUT_H + 2,
+                    editor.infoTextStyle, 0xBFD3FF, true, resolveDefaultCharSpacing());
             }
         }
     }
@@ -3463,6 +3550,9 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
             slider.page = normalizePageIdOrNull(style.page);
             slider.showText = style.showText != null && style.showText.booleanValue();
             slider.textColor = style.textColor == null ? 0xFFFFFFFF : style.textColor.intValue();
+            slider.label = style.label;
+            slider.labelTextStyle = style.labelTextStyle;
+            slider.valueTextStyle = style.valueTextStyle;
             this.customSliders.add(slider);
         }
     }
@@ -3533,11 +3623,15 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
             offsetY + thumb.y + thumb.height,
             slider.thumbColor
         );
+        if (slider.label != null && !slider.label.isEmpty()) {
+            GuiRenderUtils.drawTextWithStyle(this.fontRenderer, slider.label, x,
+                y - GuiRenderUtils.lineStep(this.fontRenderer, slider.labelTextStyle) - 1,
+                slider.labelTextStyle, slider.textColor, true, resolveDefaultCharSpacing());
+        }
         if (slider.showText) {
-            String text = formatSliderValue(slider.value);
-            int textX = x + Math.max(0, (slider.width - getTextWidth(text)) / 2);
-            int textY = y + Math.max(0, (slider.height - this.fontRenderer.FONT_HEIGHT) / 2);
-            drawStringWithShadow(text, textX, textY, slider.textColor);
+            GuiRenderUtils.drawControlText(this.fontRenderer, formatSliderValue(slider.value), x, y, slider.width,
+                slider.height, slider.valueTextStyle, GuiRenderUtils.getEffectiveColor(slider.valueTextStyle, slider.textColor),
+                resolveDefaultCharSpacing());
         }
     }
 
@@ -3846,7 +3940,7 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
         if (spec.altRequired != altDown) {
             return false;
         }
-        if (spec.keyCode > 0) {
+        if (spec.keyCode > 0 && keyCode > 0) {
             return keyCode == spec.keyCode;
         }
         return spec.character != 0 && Character.toUpperCase(typedChar) == Character.toUpperCase(spec.character);
@@ -3890,13 +3984,11 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
         int code = getKeyboardKeyIndex(keyToken);
         if (code > 0) {
             spec.keyCode = code;
-            return spec;
         }
         if (keyToken.length() == 1) {
             spec.character = keyToken.charAt(0);
-            return spec;
         }
-        return null;
+        return code > 0 || spec.character != 0 ? spec : null;
     }
 
     private static String normalizeHotkeyToken(String token) {
@@ -4615,6 +4707,14 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
         private boolean showInfo = true;
         private boolean showControls = true;
         private boolean inputBackground = true;
+        @Nullable
+        private TextAppearanceStyle titleTextStyle;
+        @Nullable
+        private TextAppearanceStyle infoTextStyle;
+        @Nullable
+        private TextAppearanceStyle controlTextStyle;
+        @Nullable
+        private TextAppearanceStyle inputTextStyle;
     }
 
     private static class CustomButton {
@@ -4692,6 +4792,12 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
         private String page;
         private boolean showText;
         private int textColor = 0xFFFFFFFF;
+        @Nullable
+        private String label;
+        @Nullable
+        private TextAppearanceStyle labelTextStyle;
+        @Nullable
+        private TextAppearanceStyle valueTextStyle;
     }
 
     private static class IndexedSlider {
@@ -4753,6 +4859,11 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
         private int modalSubGuiDragY;
         private int modalSubGuiDragWidth;
         private int modalSubGuiDragHeight;
+        private boolean modalSubGuiCloseOnOutsideClick;
+        private boolean modalSubGuiConsumeOutsideClick = true;
+        private boolean modalSubGuiMask;
+        private int modalSubGuiMaskColor = 0x60000000;
+        private boolean modalSubGuiClampToScreen = true;
         @Nullable
         private CustomSlider draggingSlider;
         @Nullable

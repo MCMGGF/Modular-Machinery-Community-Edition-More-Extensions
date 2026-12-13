@@ -1,6 +1,7 @@
 package com.fushu.mmceguiext.client.gui;
 
 import com.fushu.mmceguiext.client.config.MachineGuiStyleManager;
+import com.fushu.mmceguiext.client.config.TextAppearanceStyle;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiButton;
@@ -35,6 +36,8 @@ public class GuiTexturedButton extends GuiButton {
     private final int disabledTextColor;
     private final float charSpacing;
     private final boolean drawLabel;
+    @Nullable
+    private final TextAppearanceStyle textStyle;
 
     private GuiTexturedButton(Builder builder) {
         super(builder.id, builder.x, builder.y, builder.width, builder.height, builder.label == null ? "" : builder.label);
@@ -54,11 +57,12 @@ public class GuiTexturedButton extends GuiButton {
         this.textureHeight = Math.max(1, builder.textureHeight);
         this.useNineSlice = builder.useNineSlice;
         this.corner = Math.max(1, builder.corner);
-        this.textColor = builder.textColor;
+        this.textColor = GuiRenderUtils.getEffectiveColor(builder.textStyle, builder.textColor);
         this.hoverTextColor = builder.hoverTextColor;
         this.disabledTextColor = builder.disabledTextColor;
         this.charSpacing = builder.charSpacing;
         this.drawLabel = builder.drawLabel;
+        this.textStyle = builder.textStyle;
     }
 
     public static Builder builder(int id, int x, int y, int width, int height, @Nullable String label) {
@@ -88,7 +92,7 @@ public class GuiTexturedButton extends GuiButton {
         int pressedV = style.pressedV == null ? hoverV : Math.max(0, style.pressedV.intValue());
         int disabledU = style.disabledU == null ? normalU : Math.max(0, style.disabledU.intValue());
         int disabledV = style.disabledV == null ? normalV : Math.max(0, style.disabledV.intValue());
-        int normalTextColor = style.textColor == null ? 0xE0E0E0 : style.textColor.intValue();
+        int normalTextColor = style.textColor == null ? 0xE0E0E0 : style.textColor;
         int hoverTextColor = style.hoverTextColor == null ? 0xFFFFA0 : style.hoverTextColor.intValue();
         int disabledTextColor = style.disabledTextColor == null ? 0xA0A0A0 : style.disabledTextColor.intValue();
         float charSpacing = GuiRenderUtils.resolveCharSpacing(style.charSpacing, 0.0F);
@@ -96,7 +100,9 @@ public class GuiTexturedButton extends GuiButton {
         int corner = style.corner == null ? 4 : Math.max(1, style.corner.intValue());
         boolean drawLabel = style.drawLabel == null || style.drawLabel.booleanValue();
 
-        if (texture == null && hoverTexture == null && pressedTexture == null && disabledTexture == null && charSpacing == 0.0F) {
+        if (texture == null && hoverTexture == null && pressedTexture == null && disabledTexture == null
+            && charSpacing == 0.0F && style.textStyle == null && drawLabel && style.textColor == null
+            && style.hoverTextColor == null && style.disabledTextColor == null) {
             return new GuiButton(id, x, y, width, height, label);
         }
 
@@ -114,6 +120,7 @@ public class GuiTexturedButton extends GuiButton {
             .textColors(normalTextColor, hoverTextColor, disabledTextColor)
             .charSpacing(charSpacing)
             .drawLabel(drawLabel)
+            .textStyle(style.textStyle)
             .build();
     }
 
@@ -152,6 +159,8 @@ public class GuiTexturedButton extends GuiButton {
         merged.disabledTextColor = stateStyle.disabledTextColor != null ? stateStyle.disabledTextColor : style.disabledTextColor;
         merged.charSpacing = stateStyle.charSpacing != null ? stateStyle.charSpacing : style.charSpacing;
         merged.drawLabel = stateStyle.drawLabel != null ? stateStyle.drawLabel : style.drawLabel;
+        merged.textStyle = TextAppearanceStyle.overlay(style.textStyle, TextAppearanceStyle.fromFlatAndNested(
+            null, stateStyle.textColor, null, null, stateStyle.charSpacing, stateStyle.textStyle));
         String effectiveLabel = stateStyle.label != null ? stateStyle.label : label;
         return forStyle(id, x, y, width, height, effectiveLabel, merged);
     }
@@ -161,11 +170,6 @@ public class GuiTexturedButton extends GuiButton {
         if (!this.visible) {
             return;
         }
-        if (this.texture == null && this.hoverTexture == null && this.pressedTexture == null && this.disabledTexture == null && this.charSpacing == 0.0F) {
-            super.drawButton(mc, mouseX, mouseY, partialTicks);
-            return;
-        }
-
         this.hovered = mouseX >= this.x && mouseY >= this.y
             && mouseX < this.x + this.width && mouseY < this.y + this.height;
         ResourceLocation selectedTexture = selectTexture();
@@ -190,8 +194,8 @@ public class GuiTexturedButton extends GuiButton {
 
         if (this.drawLabel && this.displayString != null && !this.displayString.isEmpty()) {
             int color = this.enabled ? (this.hovered ? this.hoverTextColor : this.textColor) : this.disabledTextColor;
-            drawCenteredStringWithCharSpacing(mc, this.displayString, this.x + this.width / 2,
-                this.y + (this.height - 8) / 2, color);
+            GuiRenderUtils.drawControlText(mc.fontRenderer, this.displayString, this.x, this.y, this.width, this.height,
+                this.textStyle, color, this.charSpacing);
         }
     }
 
@@ -213,11 +217,6 @@ public class GuiTexturedButton extends GuiButton {
         this.drawTexturedModalRect(this.x, this.y, 0, 46 + hoverState * 20, this.width / 2, this.height);
         this.drawTexturedModalRect(this.x + this.width / 2, this.y, 200 - this.width / 2, 46 + hoverState * 20, this.width / 2, this.height);
         this.mouseDragged(mc, mouseX, mouseY);
-    }
-
-    private void drawCenteredStringWithCharSpacing(Minecraft mc, String text, int centerX, int y, int color) {
-        float width = GuiRenderUtils.getStringWidth(mc.fontRenderer, text, this.charSpacing);
-        GuiRenderUtils.drawString(mc.fontRenderer, text, centerX - width / 2.0F, y, color, true, this.charSpacing);
     }
 
     @Nullable
@@ -303,6 +302,8 @@ public class GuiTexturedButton extends GuiButton {
         private int disabledTextColor = 0xA0A0A0;
         private float charSpacing = 0.0F;
         private boolean drawLabel = true;
+        @Nullable
+        private TextAppearanceStyle textStyle;
 
         private Builder(int id, int x, int y, int width, int height, @Nullable String label) {
             this.id = id;
@@ -388,6 +389,11 @@ public class GuiTexturedButton extends GuiButton {
 
         public Builder drawLabel(boolean value) {
             this.drawLabel = value;
+            return this;
+        }
+
+        public Builder textStyle(@Nullable TextAppearanceStyle value) {
+            this.textStyle = value;
             return this;
         }
 

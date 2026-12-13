@@ -1,0 +1,19 @@
+{
+  "id": "demo_gas_output",
+  "displayName": "大容量气体输出仓",
+  "componentType": "gas",
+  "ioType": "output",
+  "gasCapacity": 8000000000,
+  "gui": {
+    "width": 176, "height": 166, "coordinateWidth": 176, "coordinateHeight": 166,
+    "components": [
+      {
+        "type": "tank", "content": "gas", "x": 12, "y": 12, "width": 18, "height": 58,
+        "tips": ["{name}", "{amount_capacity} {unit}"]
+      },
+      {"type": "text", "content": "gas", "x": 40, "y": 22, "value": "gas.name", "color": "404040"},
+      {"type": "text", "content": "gas", "x": 40, "y": 38, "value": "gas.amount_capacity_formatted", "color": "404040"},
+      {"type": "player_inventory", "x": 8, "y": 84, "hotbarY": 142}
+    ]
+  }
+}

@@ -1,6 +1,8 @@
 # Modular Machinery: Community Edition More Extensions Wiki (formerly MMCEGE)
 
-**Modular Machinery: Community Edition More Extensions (MMCEME)** · MC `1.12.2` · version `1.4.2`
+**Modular Machinery: Community Edition More Extensions (MMCEME)** · MC `1.12.2` · version `1.5.0`
+
+[Pack authoring Skill / 整合包编写助手](https://github.com/MCMGGF/mmceme-authoring/blob/main/SKILL.md) · [1.5.0 GUI examples / 界面示例](https://github.com/MCMGGF/mmceme-authoring/blob/main/references/gui-1.5.md)
 
 > The public brand changed because the project now covers more than GUI editing. The mod id, configuration path, Java packages, public API, and CraftTweaker namespace remain unchanged.
 
@@ -33,7 +35,7 @@
 
 ```powershell
 .\mmce-src\gradlew.bat -p .\mmce-gui-ext build
-# -> mmce-gui-ext/build/libs/Modular-Machinery-Community-Edition-More-Extensions-1.4.2.jar
+# -> mmce-gui-ext/build/libs/Modular-Machinery-Community-Edition-More-Extensions-1.5.0.jar
 ```
 
 ---
@@ -41,7 +43,7 @@
 <a name="中文"></a>
 # 中文
 
-**MMCE 更多扩展（MMCEME）** · MC `1.12.2` · 版本 `1.4.2`
+**MMCE 更多扩展（MMCEME）** · MC `1.12.2` · 版本 `1.5.0`
 
 MMCE 更多扩展是 **Modular Machinery: Community Edition**（KasumiNova 分支）的附属模组，包含五个子系统：
 
@@ -77,5 +79,5 @@ MMCE 更多扩展是 **Modular Machinery: Community Edition**（KasumiNova 分�
 
 ```powershell
 .\mmce-src\gradlew.bat -p .\mmce-gui-ext build
-# -> build/libs/Modular-Machinery-Community-Edition-More-Extensions-1.4.2.jar
+# -> build/libs/Modular-Machinery-Community-Edition-More-Extensions-1.5.0.jar
 ```

@@ -2,6 +2,7 @@ package com.fushu.mmceguiext.client.gui;
 
 import com.fushu.mmceguiext.MMCEGuiExtConfig;
 import com.fushu.mmceguiext.client.config.GlobalGuiStyleManager;
+import com.fushu.mmceguiext.client.config.TextAppearanceStyle;
 import github.kasuminova.mmce.common.upgrade.MachineUpgrade;
 import github.kasuminova.mmce.common.upgrade.UpgradeType;
 import hellfirepvp.modularmachinery.ModularMachinery;
@@ -82,6 +83,11 @@ public class GuiUpgradeBusCustom extends GuiContainerBase<ContainerUpgradeBus> {
             ? this.styleFile.background.offsetY.intValue()
             : MMCEGuiExtConfig.upgradeBus.backgroundTextureOffsetY;
         java.util.SortedSet<Integer> priorities = GlobalTextureLayerConfig.collectPriorities(this.textureLayers, true, 0);
+        for (GlobalGuiStyleManager.TextDef text : this.styleFile.texts) {
+            if (text != null) {
+                priorities.add(Integer.valueOf(text.priority == null ? 0 : text.priority.intValue()));
+            }
+        }
         for (Integer priority : priorities) {
             if (priority.intValue() < 0) {
                 continue;
@@ -89,6 +95,7 @@ public class GuiUpgradeBusCustom extends GuiContainerBase<ContainerUpgradeBus> {
             if (priority.intValue() == 0) {
                 drawUpgradeBusForegroundContent();
             }
+            drawConfiguredTexts(priority);
             GlobalTextureLayerConfig.drawLayers(
                 this.textureLayers,
                 true,
@@ -116,7 +123,8 @@ public class GuiUpgradeBusCustom extends GuiContainerBase<ContainerUpgradeBus> {
 
         TileUpgradeBus.UpgradeBusProvider component = upgradeBus.provideComponent();
         FontRenderer fr = this.fontRenderer;
-        GuiRenderUtils.drawString(fr, I18n.format("gui.upgradebus.title"), 7, 5, 0xFFFFFF, true, 0.0F);
+        GuiRenderUtils.drawTextWithStyle(fr, I18n.format("gui.upgradebus.title"), 7, 5,
+            this.styleFile.textStyle, 0xFFFFFF, true, resolveDefaultCharSpacing());
 
         GlStateManager.scale(0.72F, 0.72F, 0.72F);
 
@@ -127,19 +135,43 @@ public class GuiUpgradeBusCustom extends GuiContainerBase<ContainerUpgradeBus> {
         collectBoundedMachineDescriptions(description, boundedMachine, upgrades);
         collectUpgradeDescriptions(component, description, upgrades);
 
+        int fallbackWrapWidth = (int) (MMCEGuiExtConfig.upgradeBus.textWidth / 0.72F);
+        TextAppearanceStyle descriptionStyle = this.styleFile.textStyle;
         List<String> wrappedDesc = description.stream()
-            .flatMap(s -> GuiRenderUtils.listFormattedStringToWidth(fr, s, (int) (MMCEGuiExtConfig.upgradeBus.textWidth / 0.72F), 0.0F).stream())
+            .flatMap(s -> GuiRenderUtils.wrapTextWithStyle(fr, s, descriptionStyle, fallbackWrapWidth, resolveDefaultCharSpacing()).stream())
             .collect(Collectors.toList());
 
         updateScrollbar(Math.max(0, wrappedDesc.size() - MMCEGuiExtConfig.upgradeBus.maxDescLines));
 
         int offsetY = MMCEGuiExtConfig.upgradeBus.textY;
         for (int i = scrollbar.getCurrentScroll(); i < Math.min(wrappedDesc.size(), MMCEGuiExtConfig.upgradeBus.maxDescLines + scrollbar.getCurrentScroll()); i++) {
-            GuiRenderUtils.drawString(fr, wrappedDesc.get(i), MMCEGuiExtConfig.upgradeBus.textX, offsetY, 0xFFFFFF, true, 0.0F);
-            offsetY += 10;
+            GuiRenderUtils.drawTextWithStyle(fr, wrappedDesc.get(i), MMCEGuiExtConfig.upgradeBus.textX, offsetY,
+                descriptionStyle, 0xFFFFFF, true, resolveDefaultCharSpacing());
+            offsetY += GuiRenderUtils.lineStep(fr, descriptionStyle);
         }
 
         GlStateManager.popMatrix();
+    }
+
+    private void drawConfiguredTexts(@Nullable Integer priorityFilter) {
+        if (this.styleFile.texts == null || this.styleFile.texts.isEmpty()) {
+            return;
+        }
+        for (GlobalGuiStyleManager.TextDef text : this.styleFile.texts) {
+            if (text == null || text.value == null || text.value.isEmpty()) {
+                continue;
+            }
+            int priority = text.priority == null ? 0 : text.priority.intValue();
+            if (priorityFilter != null && priority != priorityFilter.intValue()) {
+                continue;
+            }
+            GuiRenderUtils.drawTextWithStyle(this.fontRenderer, text.value, text.x, text.y, text.textStyle,
+                0xFFFFFF, true, resolveDefaultCharSpacing());
+        }
+    }
+
+    private float resolveDefaultCharSpacing() {
+        return GuiRenderUtils.sanitizeCharSpacing(this.styleFile.defaultCharSpacing);
     }
 
     @Override

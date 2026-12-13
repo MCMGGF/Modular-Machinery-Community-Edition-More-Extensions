@@ -1785,4 +1785,70 @@ public class MachineGuiStyleParserTest {
         }
         return false;
     }
+
+    @Test
+    public void nestedTextAppearanceOverlaysFlatValuesAndCopiesIndependently() {
+        MachineGuiStyleParser.MachineFileParseResult parsed = MachineGuiStyleParser.parseMachineJson("style.json",
+            "{\"registryname\":\"press\",\"mmce_gui_ext\":{\"machineController\":{"
+            + "\"texts\":[{\"x\":24,\"y\":12,\"value\":\"Title\",\"scale\":1.5,\"align\":\"right\",\"shadow\":true,"
+            + "\"textStyle\":{\"shadow\":false,\"color\":65280,\"wrap\":true,\"maxWidth\":100,\"lineSpacing\":2}}],"
+            + "\"sliders\":[{\"key\":\"rate\",\"x\":5,\"y\":40,\"width\":80,\"height\":16,\"label\":\"Rate\","
+            + "\"labelTextStyle\":{\"scale\":0.75},\"valueTextStyle\":{\"align\":\"center\"}}]}}}");
+        assertTrue(parsed.warnings.toString(), parsed.warnings.isEmpty());
+        MachineGuiStyleManager.ControllerStyle copy = MachineGuiStyleManager.ControllerStyle.copyOf(parsed.machineStyle);
+        TextAppearanceStyle text = copy.texts.get(0).textStyle;
+        assertEquals(1.5F, text.scale, 0.001F);
+        assertEquals("right", text.align);
+        assertEquals(Boolean.FALSE, text.shadow);
+        assertEquals(Integer.valueOf(0xFF00FF00), text.color);
+        assertEquals(Boolean.TRUE, text.wrap);
+        assertEquals(Integer.valueOf(100), text.maxWidth);
+        assertEquals(2.0F, text.lineSpacing, 0.001F);
+        text.color = 1;
+        assertEquals(Integer.valueOf(0xFF00FF00), parsed.machineStyle.texts.get(0).textStyle.color);
+        assertEquals("Rate", copy.sliders.get(0).label);
+        assertEquals(0.75F, copy.sliders.get(0).labelTextStyle.scale, 0.001F);
+        assertEquals("center", copy.sliders.get(0).valueTextStyle.align);
+    }
+
+    @Test
+    public void factorySlotsAndModalOptionsSurviveMerge() {
+        MachineGuiStyleParser.MachineFileParseResult parsed = MachineGuiStyleParser.parseMachineJson("factory.json",
+            "{\"registryname\":\"mill\",\"mmce_gui_ext\":{\"factoryController\":{\"threadLayout\":\"slots\","
+            + "\"threadSlots\":[{\"match\":\"core_name\",\"threadName\":\"steam\",\"x\":2,\"y\":3,\"width\":56,\"height\":20,"
+            + "\"page\":\"main\",\"priority\":4,\"showProgress\":false}],"
+            + "\"subGuis\":[{\"id\":\"help\",\"mode\":\"modal\",\"guiWidth\":80,\"guiHeight\":40,\"modalMask\":true,"
+            + "\"modalMaskColor\":\"60000000\",\"closeOnOutsideClick\":true,\"consumeOutsideClick\":false,\"clampToScreen\":false}]}}}");
+        assertTrue(parsed.warnings.toString(), parsed.warnings.isEmpty());
+        MachineGuiStyleManager.ControllerStyle copy = new MachineGuiStyleManager.ControllerStyle().mergeFrom(parsed.factoryStyle);
+        assertEquals("slots", copy.threadLayout);
+        MachineGuiStyleManager.ThreadSlotStyle slot = copy.threadSlots.get(0);
+        assertEquals("core_name", slot.match);
+        assertEquals("steam", slot.name);
+        assertEquals("main", slot.page);
+        assertEquals(Boolean.FALSE, slot.showProgress);
+        assertEquals(Integer.valueOf(4), slot.priority);
+        slot.name = "modified";
+        assertEquals("steam", parsed.factoryStyle.threadSlots.get(0).name);
+        MachineGuiStyleManager.SubGuiStyle modal = copy.subGuis.get(0);
+        assertEquals(Boolean.TRUE, modal.modalMask);
+        assertEquals(Integer.valueOf(0x60000000), modal.modalMaskColor);
+        assertEquals(Boolean.TRUE, modal.closeOnOutsideClick);
+        assertEquals(Boolean.FALSE, modal.consumeOutsideClick);
+        assertEquals(Boolean.FALSE, modal.clampToScreen);
+    }
+
+    @Test
+    public void globalStylesApplyDefaultsBeforePerLineOverrides() {
+        GlobalGuiStyleManager.StyleFile style = GlobalGuiStyleManager.parseStyle(new com.google.gson.JsonParser().parse(
+            "{\"textStyle\":{\"scale\":1.25,\"color\":16711680,\"shadow\":true},"
+            + "\"texts\":[{\"value\":\"A\",\"color\":\"#00FF00\",\"textStyle\":{\"shadow\":false}},"
+            + "{\"value\":\"B\",\"scale\":0.75,\"textStyle\":{\"scale\":2}}]}").getAsJsonObject());
+        assertEquals(1.25F, style.texts.get(0).textStyle.scale, 0.001F);
+        assertEquals(Integer.valueOf(0xFF00FF00), style.texts.get(0).textStyle.color);
+        assertEquals(Boolean.FALSE, style.texts.get(0).textStyle.shadow);
+        assertEquals(Integer.valueOf(0xFFFF0000), style.texts.get(1).textStyle.color);
+        assertEquals(Boolean.TRUE, style.texts.get(1).textStyle.shadow);
+        assertEquals(2.0F, style.texts.get(1).textStyle.scale, 0.001F);
+    }
 }

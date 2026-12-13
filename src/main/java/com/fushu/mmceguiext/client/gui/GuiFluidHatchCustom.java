@@ -230,30 +230,8 @@ public class GuiFluidHatchCustom extends GuiContainerFluidHatch {
             if (value == null || value.isEmpty()) {
                 continue;
             }
-            int color = GuiRenderUtils.parseColorARGBOrDefault(text.color, 0xFFFFFF);
-            float scale = text.scale == null ? 1.0F : text.scale.floatValue();
-            float charSpacing = GuiRenderUtils.resolveCharSpacing(text.charSpacing, GuiRenderUtils.sanitizeCharSpacing(this.styleFile.defaultCharSpacing));
-            int alignedX = GuiRenderUtils.resolveAlignedTextX(
-                text.x,
-                Math.round(GuiRenderUtils.getStringWidth(this.fontRenderer, value, charSpacing) * scale),
-                text.align
-            );
-            if (scale > 0F && scale != 1F) {
-                GlStateManager.pushMatrix();
-                GlStateManager.scale(scale, scale, 1.0F);
-                GuiRenderUtils.drawString(
-                    this.fontRenderer,
-                    value,
-                    Math.round(alignedX / scale),
-                    Math.round(text.y / scale),
-                    color,
-                    true,
-                    charSpacing
-                );
-                GlStateManager.popMatrix();
-            } else {
-                GuiRenderUtils.drawString(this.fontRenderer, value, alignedX, text.y, color, true, charSpacing);
-            }
+            GuiRenderUtils.drawTextWithStyle(this.fontRenderer, value, text.x, text.y, text.textStyle,
+                0xFFFFFF, true, GuiRenderUtils.sanitizeCharSpacing(this.styleFile.defaultCharSpacing));
         }
     }
 

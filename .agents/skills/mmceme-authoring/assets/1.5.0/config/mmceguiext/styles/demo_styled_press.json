@@ -1,0 +1,27 @@
+{
+  "registryname": "demo_styled_press",
+  "mmce_gui_ext": {
+    "machineController": {
+      "guiWidth": 176, "guiHeight": 213, "centerFullGui": true,
+      "showBlueprintInfo": false, "showStructureInfo": false, "showStatusInfo": false,
+      "showParallelismInfo": false, "showPerformanceInfo": false,
+      "texts": [{
+        "x": 74, "y": 13, "value": "压力设定", "shadow": true,
+        "textStyle": {"scale": 1.15, "align": "center", "color": "#BDE7FF", "charSpacing": 1}
+      }],
+      "sliders": [{
+        "id": "rate", "key": "rate", "x": 12, "y": 39, "width": 126, "height": 14,
+        "min": 0, "max": 100, "step": 1, "label": "设定值", "showText": true,
+        "labelTextStyle": {"scale": 0.9, "shadow": false},
+        "valueTextStyle": {"scale": 0.9, "align": "center", "color": "#FFFFFF"}
+      }],
+      "smartInterfaceEditors": [{
+        "x": 12, "y": 74, "inputWidth": 72, "virtualKey": "rate", "title": "输入设定值",
+        "showControls": true, "showTitle": true, "showInfo": true,
+        "titleTextStyle": {"color": "#BDE7FF"}, "infoTextStyle": {"scale": 0.8},
+        "inputTextStyle": {"scale": 0.9, "color": "#FFFFFF", "shadow": false},
+        "controlTextStyle": {"color": "#C4F4CC", "scale": 0.85}
+      }]
+    }
+  }
+}

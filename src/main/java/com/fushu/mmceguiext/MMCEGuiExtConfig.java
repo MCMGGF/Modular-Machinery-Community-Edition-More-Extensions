@@ -349,6 +349,12 @@ public class MMCEGuiExtConfig {
         @Config.RangeInt(min = 16, max = 2048)
         public int threadRowHeight = 32;
 
+        @Config.Comment("Factory thread layout mode. queue = legacy vertical queue, slots = custom per-thread slots.")
+        public String threadLayout = "queue";
+
+        @Config.Comment("Factory thread slots for threadLayout=slots. Format: id,match,indexOrName,x,y,width,height[,page,priority]. Prefer machine JSON threadSlots for full options.")
+        public String[] threadSlots = new String[0];
+
         @Config.Comment("Enable Smart Interface editor in factory GUI.")
         public boolean enableSmartInterfaceEditor = false;
 

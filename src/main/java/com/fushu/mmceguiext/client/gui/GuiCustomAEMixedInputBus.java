@@ -28,8 +28,7 @@ public class GuiCustomAEMixedInputBus extends AEBaseGui {
 
     private final TileCustomAEMixedInputBus owner;
     private final CustomAEMixedInputBusRegistry.Def definition;
-    @Nullable
-    private final ResourceLocation backgroundTexture;
+    private final AEBusGuiStyle busStyle;
 
     public GuiCustomAEMixedInputBus(TileCustomAEMixedInputBus owner, EntityPlayer opening, CustomAEMixedInputBusRegistry.Def definition) {
         super(new ContainerCustomAEMixedInputBus(owner, opening));
@@ -41,7 +40,8 @@ public class GuiCustomAEMixedInputBus extends AEBaseGui {
         this.ySize = definition.gui != null && definition.gui.height > 0
             ? definition.gui.height
             : definition.guiHeight > 0 ? definition.guiHeight : 235;
-        this.backgroundTexture = resolveTexture(definition);
+        ResourceLocation texture = resolveTexture(definition);
+        this.busStyle = new AEBusGuiStyle(definition.styleFile, definition.textureLayers, texture == null ? DEFAULT_TEXTURE : texture);
     }
 
     @Override
@@ -52,43 +52,21 @@ public class GuiCustomAEMixedInputBus extends AEBaseGui {
 
     @Override
     public void drawFG(final int offsetX, final int offsetY, final int mouseX, final int mouseY) {
-        java.util.SortedSet<Integer> priorities = GlobalTextureLayerConfig.collectPriorities(this.definition.textureLayers, true, 0);
-        for (Integer priority : priorities) {
-            if (priority.intValue() < 0) {
-                continue;
-            }
-            if (priority.intValue() == 0) {
-                String title = this.definition.displayName == null || this.definition.displayName.trim().isEmpty()
-                    ? I18n.format("gui.meiteminputbus.title")
-                    : this.definition.displayName;
-                GuiRenderUtils.drawString(this.fontRenderer, title, 28, 6, 0x404040, false, 0.0F);
-            }
-            GlobalTextureLayerConfig.drawLayers(this.definition.textureLayers, true, this.guiLeft, this.guiTop, 0, 0, priority);
-        }
+        String title = this.definition.displayName == null || this.definition.displayName.trim().isEmpty()
+            ? I18n.format("gui.meiteminputbus.title")
+            : this.definition.displayName;
+        busStyle.drawForeground(this.fontRenderer, title, 28, 6);
     }
 
     @Override
     public void drawBG(final int offsetX, final int offsetY, final int mouseX, final int mouseY) {
-        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
-        this.mc.getTextureManager().bindTexture(this.backgroundTexture == null ? DEFAULT_TEXTURE : this.backgroundTexture);
         int texW = this.definition.backgroundTextureWidth > 0 ? this.definition.backgroundTextureWidth : this.xSize;
         int texH = this.definition.backgroundTextureHeight > 0 ? this.definition.backgroundTextureHeight : this.ySize;
-        drawModalRectWithCustomSizedTexture(offsetX, offsetY, 0, 0, this.xSize, this.ySize, texW, texH);
-        GlobalTextureLayerConfig.drawLayers(this.definition.textureLayers, false, offsetX, offsetY, 0, 0);
-        drawNegativeForegroundLayers(offsetX, offsetY);
+        busStyle.drawBackground(offsetX, offsetY, this.xSize, this.ySize, texW, texH);
         drawFluidConfig(offsetX, offsetY);
         drawFluidTank(offsetX, offsetY);
         drawGasConfig(offsetX, offsetY);
         drawGasTank(offsetX, offsetY);
-    }
-
-    private void drawNegativeForegroundLayers(int guiLeft, int guiTop) {
-        for (Integer priority : GlobalTextureLayerConfig.collectPriorities(this.definition.textureLayers, true, 0)) {
-            if (priority.intValue() >= 0) {
-                continue;
-            }
-            GlobalTextureLayerConfig.drawLayers(this.definition.textureLayers, true, guiLeft, guiTop, 0, 0, priority);
-        }
     }
 
     private void applySlotLayout() {
@@ -204,7 +182,7 @@ public class GuiCustomAEMixedInputBus extends AEBaseGui {
         this.mc.getTextureManager().bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
         drawTiledSprite(guiLeft + rect.x, guiTop + rect.y, rect.width, rect.height, sprite);
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
-        this.mc.getTextureManager().bindTexture(this.backgroundTexture == null ? DEFAULT_TEXTURE : this.backgroundTexture);
+        busStyle.bindBackground();
     }
 
     private void drawFluidTank(int guiLeft, int guiTop) {
@@ -245,7 +223,7 @@ public class GuiCustomAEMixedInputBus extends AEBaseGui {
             sprite
         );
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
-        this.mc.getTextureManager().bindTexture(this.backgroundTexture == null ? DEFAULT_TEXTURE : this.backgroundTexture);
+        busStyle.bindBackground();
     }
 
     private void drawGasConfig(int guiLeft, int guiTop) {
@@ -277,7 +255,7 @@ public class GuiCustomAEMixedInputBus extends AEBaseGui {
         this.mc.getTextureManager().bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
         drawTiledSprite(guiLeft + rect.x, guiTop + rect.y, rect.width, rect.height, sprite);
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
-        this.mc.getTextureManager().bindTexture(this.backgroundTexture == null ? DEFAULT_TEXTURE : this.backgroundTexture);
+        busStyle.bindBackground();
     }
 
     private void drawGasTank(int guiLeft, int guiTop) {
@@ -317,7 +295,7 @@ public class GuiCustomAEMixedInputBus extends AEBaseGui {
             sprite
         );
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
-        this.mc.getTextureManager().bindTexture(this.backgroundTexture == null ? DEFAULT_TEXTURE : this.backgroundTexture);
+        busStyle.bindBackground();
     }
 
     private java.util.List<CustomAEMixedInputBusRegistry.ComponentDef> findComponents(String type, String role) {

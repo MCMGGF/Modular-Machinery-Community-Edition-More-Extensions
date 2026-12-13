@@ -1,5 +1,6 @@
 package com.fushu.mmceguiext.client.gui;
 
+import com.fushu.mmceguiext.client.config.TextAppearanceStyle;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.Gui;
@@ -409,7 +410,10 @@ public final class GuiRenderUtils {
         if (text == null) {
             return new ArrayList<String>();
         }
-        if (!Float.isFinite(charSpacing) || charSpacing == 0.0F) {
+        if (!Float.isFinite(charSpacing)) {
+            charSpacing = 0.0F;
+        }
+        if (charSpacing == 0.0F && !hasOversizedGlyph(fontRenderer, text, width)) {
             return fontRenderer.listFormattedStringToWidth(text, width);
         }
 
@@ -419,6 +423,17 @@ public final class GuiRenderUtils {
             wrapParagraph(fontRenderer, paragraph, Math.max(1, width), charSpacing, out);
         }
         return out;
+    }
+
+    // Vanilla may emit an empty first line or retry the same glyph indefinitely.
+    // Reserve one extra pixel for bold and let wrapParagraph place oversized glyphs singly.
+    private static boolean hasOversizedGlyph(FontRenderer font, String text, int width) {
+        for (int i = 0; i < text.length(); i++) {
+            if (font.getCharWidth(text.charAt(i)) + 1 > width) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void wrapParagraph(
@@ -532,5 +547,93 @@ public final class GuiRenderUtils {
             return active.indexOf(marker) >= 0 ? active : active + marker;
         }
         return active;
+    }
+
+    // ---------- TextAppearanceStyle Unified Methods ----------
+
+    public static float getEffectiveScale(@Nullable TextAppearanceStyle style, float fallback) {
+        if (style == null || style.scale == null) {
+            return fallback;
+        }
+        return Math.max(0.05f, Math.min(style.scale.floatValue(), 8.0f));
+    }
+
+    public static int getEffectiveColor(@Nullable TextAppearanceStyle style, int fallback) {
+        return (style != null && style.color != null) ? style.color.intValue() : fallback;
+    }
+
+    public static boolean getEffectiveShadow(@Nullable TextAppearanceStyle style, boolean fallback) {
+        return (style != null && style.shadow != null) ? style.shadow.booleanValue() : fallback;
+    }
+
+    @Nullable
+    public static String getEffectiveAlign(@Nullable TextAppearanceStyle style, @Nullable String fallback) {
+        return (style != null && style.align != null && !style.align.isEmpty()) ? style.align : fallback;
+    }
+
+    public static float getEffectiveCharSpacing(@Nullable TextAppearanceStyle style, float fallback) {
+        return (style != null && style.charSpacing != null) ? style.charSpacing.floatValue() : fallback;
+    }
+
+    public static float getEffectiveLineSpacing(@Nullable TextAppearanceStyle style, float fallback) {
+        return (style != null && style.lineSpacing != null) ? style.lineSpacing.floatValue() : fallback;
+    }
+
+    static int unscaledWrapWidth(int width, float scale) {
+        return Math.max(1, (int) Math.floor(width / scale));
+    }
+
+    static List<String> wrapTextWithStyle(FontRenderer font, String text, @Nullable TextAppearanceStyle style,
+                                          int defaultWidth, float spacing) {
+        boolean wrap = style != null && style.wrap != null ? style.wrap : defaultWidth > 0;
+        int width = style != null && style.maxWidth != null && style.maxWidth > 0 ? style.maxWidth : defaultWidth;
+        if (wrap && width > 0) {
+            return listFormattedStringToWidth(font, text, unscaledWrapWidth(width, getEffectiveScale(style, 1.0F)),
+                getEffectiveCharSpacing(style, spacing));
+        }
+        return text.indexOf('\n') < 0 ? java.util.Collections.singletonList(text) : java.util.Arrays.asList(text.split("\\n", -1));
+    }
+
+    public static void drawTextWithStyle(FontRenderer font, String text, int x, int y,
+                                         @Nullable TextAppearanceStyle style, int color, boolean shadow, float spacing) {
+        drawTextLines(font, wrapTextWithStyle(font, text, style, 0, spacing), x, y, style,
+            getEffectiveAlign(style, "left"), getEffectiveColor(style, color), shadow, spacing);
+    }
+
+    static void drawControlText(FontRenderer font, String value, int x, int y, int width, int height,
+                                @Nullable TextAppearanceStyle style, int color, float spacing) {
+        String align = getEffectiveAlign(style, "center");
+        int anchor = x + ("right".equals(align) ? width : "center".equals(align) ? width / 2 : 0);
+        int wrapWidth = style != null && Boolean.TRUE.equals(style.wrap) ? width : 0;
+        List<String> lines = wrapTextWithStyle(font, value, style, wrapWidth, spacing);
+        float scale = getEffectiveScale(style, 1.0F);
+        int blockHeight = Math.round((font.FONT_HEIGHT - 1) * scale) + (lines.size() - 1) * lineStep(font, style);
+        drawTextLines(font, lines, anchor, y + (height - blockHeight) / 2, style, align, color, true, spacing);
+    }
+
+    static int lineStep(FontRenderer font, @Nullable TextAppearanceStyle style) {
+        return Math.max(1, Math.round((font.FONT_HEIGHT + getEffectiveLineSpacing(style, 0)) * getEffectiveScale(style, 1)));
+    }
+
+    private static void drawTextLines(FontRenderer font, List<String> lines, int x, int y,
+                                      @Nullable TextAppearanceStyle style, String align, int color,
+                                      boolean fallbackShadow, float fallbackSpacing) {
+        float scale = getEffectiveScale(style, 1.0F);
+        float spacing = getEffectiveCharSpacing(style, fallbackSpacing);
+        boolean shadow = getEffectiveShadow(style, fallbackShadow);
+        int step = lineStep(font, style);
+        GlStateManager.pushMatrix();
+        try {
+            GlStateManager.translate((float) x, (float) y, 0.0F);
+            GlStateManager.scale(scale, scale, 1.0F);
+            for (int i = 0; i < lines.size(); i++) {
+                String line = lines.get(i);
+                int width = Math.round(getStringWidth(font, line, spacing) * scale);
+                int offset = resolveAlignedTextX(0, width, align);
+                drawString(font, line, offset / scale, (i * step) / scale, color, shadow, spacing);
+            }
+        } finally {
+            GlStateManager.popMatrix();
+        }
     }
 }

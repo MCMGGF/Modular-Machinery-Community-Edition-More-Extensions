@@ -1,0 +1,7 @@
+{
+  "item": "minecraft:emerald",
+  "meta": 0,
+  "multiplier": 1.5,
+  "flatFluid": 1000,
+  "flatGas": 1000
+}

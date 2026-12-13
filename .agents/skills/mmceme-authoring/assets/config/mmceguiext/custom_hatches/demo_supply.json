@@ -1,0 +1,34 @@
+{
+  "id": "demo_supply",
+  "displayName": "物品流体供给仓",
+  "fluidCapacity": 5000000000,
+  "components": [
+    {"type": "item", "io": "input"},
+    {"type": "fluid", "io": "input"}
+  ],
+  "block": {
+    "texture": "minecraft:textures/blocks/iron_block.png",
+    "textureLevels": [
+      {"content": "fluid", "minFillRatio": 0.5, "texture": "minecraft:textures/blocks/lapis_block.png"},
+      {"content": "fluid", "minFillRatio": 1.0, "texture": "minecraft:textures/blocks/diamond_block.png"}
+    ]
+  },
+  "gui": {
+    "width": 176, "height": 166, "coordinateWidth": 176, "coordinateHeight": 166,
+    "components": [
+      {
+        "type": "slot_grid", "role": "input", "index": 0, "x": 10, "y": 10,
+        "rows": 3, "columns": 9, "visibleRows": 3, "visibleColumns": 5,
+        "slotSize": 16, "spacingX": 2, "spacingY": 2,
+        "scrollAxis": "horizontal", "scrollMode": "page", "scrollbar": true,
+        "scrollbarX": 10, "scrollbarY": 66, "scrollbarLength": 88,
+        "scrollbarHeight": 6, "scrollbarThumbWidth": 18
+      },
+      {
+        "type": "tank", "content": "fluid", "x": 134, "y": 10, "width": 18, "height": 52,
+        "tips": ["{name}", "{amount_capacity_formatted} {unit}"]
+      },
+      {"type": "player_inventory", "x": 8, "y": 84, "hotbarY": 142}
+    ]
+  }
+}

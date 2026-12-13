@@ -1,0 +1,6 @@
+{
+  "textStyle": {"scale": 0.9, "color": "#273647", "shadow": false},
+  "texts": [
+    {"x": 88, "y": 99, "value": "流体与气体共用容量卡", "textStyle": {"align": "center", "charSpacing": 0.5}}
+  ]
+}

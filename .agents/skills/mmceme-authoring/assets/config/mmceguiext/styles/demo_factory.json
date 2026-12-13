@@ -1,0 +1,40 @@
+{
+  "registryname": "demo_factory",
+  "mmce_gui_ext": {
+    "factoryController": {
+      "guiWidth": 388, "guiHeight": 213, "centerFullGui": true,
+      "defaultPanelId": "status", "customPanels": ["status,110,10,158,104"],
+      "threadQueueX": 8, "threadQueueY": 8,
+      "threadVisibleRows": 5, "threadRowWidth": 86, "threadRowHeight": 32,
+      "specialThreadBackgroundColor": "FF7DD3FC",
+      "threadScrollbar": {
+        "visible": true, "x": 94, "y": 8, "width": 8, "height": -1,
+        "thumbMinHeight": 15, "trackColor": "66000000", "thumbColor": "FF93CBEF"
+      },
+      "texts": [{"x": 286, "y": 12, "value": "平均进度"}],
+      "progressBars": [
+        {
+          "id": "avg", "x": 286, "y": 28, "width": 90, "height": 12,
+          "source": "factory_average", "direction": "left_to_right", "showText": true,
+          "backgroundColor": "FF263238", "fillColor": "FF43C49C"
+        }
+      ],
+      "dynamicVisuals": [
+        {
+          "id": "busy", "x": 286, "y": 54, "width": 48, "height": 48,
+          "source": {
+            "type": "machine", "metric": "activeThreadCount", "min": 0, "max": 1,
+            "maxSource": {"type": "machine", "metric": "threadCount", "default": 1}
+          },
+          "renderer": {"type": "pie", "mode": "ring", "innerRadius": 15, "color": "FF43C49C", "backgroundColor": "FF263238"}
+        },
+        {
+          "id": "load", "x": 286, "y": 116, "width": 90, "height": 52,
+          "source": {"type": "machine", "metric": "activeThreadCount", "min": 0, "max": 8},
+          "history": {"enabled": true, "samples": 60, "intervalTicks": 5},
+          "renderer": {"type": "lineChart", "showGrid": true, "lineColor": "FF58BCED", "gridColor": "44888888"}
+        }
+      ]
+    }
+  }
+}

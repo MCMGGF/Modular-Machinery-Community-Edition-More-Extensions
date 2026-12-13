@@ -109,6 +109,7 @@ public class GuiItemBusCustom extends GuiContainerBase<ContainerItemBus> {
     @Override
     protected void drawGuiContainerForegroundLayer(int mouseX, int mouseY) {
         super.drawGuiContainerForegroundLayer(mouseX, mouseY);
+        drawConfiguredTexts();
         java.util.SortedSet<Integer> priorities = GlobalTextureLayerConfig.collectPriorities(this.textureLayers, true, 0);
         int offsetX = this.styleFile.background != null && this.styleFile.background.offsetX != null ? this.styleFile.background.offsetX.intValue() : MMCEGuiExtConfig.itemBus.backgroundTextureOffsetX;
         int offsetY = this.styleFile.background != null && this.styleFile.background.offsetY != null ? this.styleFile.background.offsetY.intValue() : MMCEGuiExtConfig.itemBus.backgroundTextureOffsetY;
@@ -125,6 +126,19 @@ public class GuiItemBusCustom extends GuiContainerBase<ContainerItemBus> {
                 offsetY,
                 priority
             );
+        }
+    }
+
+    private void drawConfiguredTexts() {
+        if (this.styleFile.texts == null || this.styleFile.texts.isEmpty()) {
+            return;
+        }
+        for (GlobalGuiStyleManager.TextDef text : this.styleFile.texts) {
+            if (text == null || text.value == null || text.value.isEmpty()) {
+                continue;
+            }
+            GuiRenderUtils.drawTextWithStyle(this.fontRenderer, text.value, text.x, text.y, text.textStyle,
+                0x404040, false, GuiRenderUtils.sanitizeCharSpacing(this.styleFile.defaultCharSpacing));
         }
     }
 

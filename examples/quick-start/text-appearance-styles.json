@@ -1,0 +1,98 @@
+{
+  "registryname": "demo_press",
+  "mmce_gui_ext": {
+    "machineController": {
+      "guiWidth": 248,
+      "guiHeight": 180,
+      "texts": [
+        {
+          "id": "simple_text",
+          "x": 10,
+          "y": 10,
+          "value": "Simple default text"
+        },
+        {
+          "id": "styled_text",
+          "x": 10,
+          "y": 25,
+          "value": "Scaled text with textStyle",
+          "textStyle": {
+            "scale": 1.2,
+            "wrap": true,
+            "maxWidth": 222,
+            "lineSpacing": 1,
+            "color": 65280,
+            "shadow": true
+          }
+        },
+        {
+          "id": "flat_compat_text",
+          "x": 10,
+          "y": 50,
+          "value": "Old flat color/scale",
+          "scale": 0.8,
+          "color": 16777215
+        }
+      ],
+      "buttons": [
+        {
+          "id": "styled_button",
+          "x": 10,
+          "y": 70,
+          "width": 100,
+          "height": 20,
+          "label": "Styled Button",
+          "action": "event",
+          "buttonId": "test_event",
+          "textStyle": {
+            "scale": 1.2,
+            "color": 16711680,
+            "shadow": false
+          }
+        }
+      ],
+      "sliders": [
+        {
+          "id": "styled_slider",
+          "x": 150,
+          "y": 72,
+          "label": "Rate",
+          "labelTextStyle": {"scale": 0.9, "shadow": true},
+          "width": 80,
+          "height": 12,
+          "key": "test_slider",
+          "min": 0,
+          "max": 100,
+          "showText": true,
+          "valueTextStyle": {
+            "scale": 0.9,
+            "color": 65535,
+            "shadow": true
+          }
+        }
+      ],
+      "smartInterfaceEditors": [
+        {
+          "id": "styled_editor",
+          "x": 10,
+          "y": 112,
+          "inputWidth": 80,
+          "virtualKey": "test_key",
+          "title": "Styled Editor",
+          "inputTextStyle": {"scale": 0.9, "color": "#F1F5F9", "shadow": false},
+          "controlTextStyle": {"color": "#C0EEFF"},
+          "titleTextStyle": {
+            "scale": 1.1,
+            "color": 16776960,
+            "shadow": true
+          },
+          "infoTextStyle": {
+            "scale": 0.85,
+            "color": 12632256,
+            "shadow": false
+          }
+        }
+      ]
+    }
+  }
+}

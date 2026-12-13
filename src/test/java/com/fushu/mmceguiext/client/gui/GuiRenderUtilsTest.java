@@ -30,4 +30,11 @@ public class GuiRenderUtilsTest {
         assertEquals(112, GuiRenderUtils.resolveGuiCoordinate(12, 100, true));
         assertEquals(88, GuiRenderUtils.resolveGuiCoordinate(-12, 100, true));
     }
+
+    @Test
+    public void wrappingUsesTheScaledPixelBudget() {
+        assertEquals(50, GuiRenderUtils.unscaledWrapWidth(101, 2.0F));
+        assertEquals(202, GuiRenderUtils.unscaledWrapWidth(101, 0.5F));
+        assertEquals(1, GuiRenderUtils.unscaledWrapWidth(1, 8.0F));
+    }
 }

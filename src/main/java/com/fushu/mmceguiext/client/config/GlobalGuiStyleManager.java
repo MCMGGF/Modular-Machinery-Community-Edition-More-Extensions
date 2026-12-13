@@ -25,12 +25,12 @@ import java.util.List;
 
 public final class GlobalGuiStyleManager {
     private static final Logger LOGGER = LogManager.getLogger(MMCEGuiExt.MODID);
-    private static final Path STYLE_DIR = resolveStyleDir();
     private static final int MAX_TEXTS = 512;
     private static final int MAX_LAYERS = 256;
     private static final int MAX_OFFSET = 1024;
     private static final int MAX_TEXTURE_SIZE = 4096;
     private static final int MAX_CORNER = 128;
+    private static final int MAX_TEXT_LINE_WIDTH = 8192;
     private static final float MIN_TEXT_SCALE = 0.05F;
     private static final float MAX_TEXT_SCALE = 8.0F;
 
@@ -41,7 +41,7 @@ public final class GlobalGuiStyleManager {
         if (fileName == null || fileName.trim().isEmpty()) {
             return StyleFile.EMPTY;
         }
-        Path styleDir = STYLE_DIR.toAbsolutePath().normalize();
+        Path styleDir = resolveStyleDir().toAbsolutePath().normalize();
         Path path = styleDir.resolve(fileName.trim()).normalize();
         if (!path.startsWith(styleDir)) {
             LOGGER.warn("MMCE GUI ext style file escapes style dir: {}", fileName);
@@ -60,26 +60,31 @@ public final class GlobalGuiStyleManager {
             }
             String text = new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
             JsonObject root = new JsonParser().parse(text).getAsJsonObject();
-            StyleFile style = new StyleFile();
-            style.defaultCharSpacing = getFirstFiniteFloat(
-                root,
-                "defaultCharSpacing",
-                "defaultCharacterSpacing",
-                "defaultLetterSpacing",
-                "default_char_spacing",
-                "default_letter_spacing",
-                "textCharSpacing",
-                "text_char_spacing"
-            );
-            style.background = parseBackground(getObject(root, "background"));
-            style.tank = parseRect(getObject(root, "tank"));
-            style.texts = parseTexts(getArray(root, "texts"));
-            style.layers = parseLayers(getArray(root, "layers"));
-            return style;
+            return parseStyle(root);
         } catch (Exception ex) {
             LOGGER.warn("Failed to load MMCE GUI ext style file {}: {}", path, ex.getMessage());
             return StyleFile.EMPTY;
         }
+    }
+
+    static StyleFile parseStyle(JsonObject root) {
+        StyleFile style = new StyleFile();
+        style.defaultCharSpacing = getFirstFiniteFloat(
+            root,
+            "defaultCharSpacing",
+            "defaultCharacterSpacing",
+            "defaultLetterSpacing",
+            "default_char_spacing",
+            "default_letter_spacing",
+            "textCharSpacing",
+            "text_char_spacing"
+        );
+        style.textStyle = parseTextAppearance(root);
+        style.background = parseBackground(getObject(root, "background"));
+        style.tank = parseRect(getObject(root, "tank"));
+        style.texts = parseTexts(getArray(root, "texts"), style.textStyle);
+        style.layers = parseLayers(getArray(root, "layers"));
+        return style;
     }
 
     private static Background parseBackground(@Nullable JsonObject obj) {
@@ -121,7 +126,7 @@ public final class GlobalGuiStyleManager {
         return rect;
     }
 
-    private static List<TextDef> parseTexts(@Nullable JsonArray array) {
+    private static List<TextDef> parseTexts(@Nullable JsonArray array, @Nullable TextAppearanceStyle defaults) {
         if (array == null || array.size() == 0) {
             return Collections.emptyList();
         }
@@ -137,6 +142,7 @@ public final class GlobalGuiStyleManager {
             }
             JsonObject obj = element.getAsJsonObject();
             TextDef def = new TextDef();
+            def.id = getString(obj, "id");
             def.x = orZero(getInt(obj, "x"));
             def.y = orZero(getInt(obj, "y"));
             def.value = getString(obj, "value");
@@ -144,6 +150,9 @@ public final class GlobalGuiStyleManager {
             def.scale = normalizeScale(getFloat(obj, "scale"));
             def.align = normalizeTextAlign(getString(obj, "align"), getString(obj, "alignment"), getString(obj, "textAlign"), getString(obj, "text_align"));
             def.charSpacing = getFirstFiniteFloat(obj, "charSpacing", "characterSpacing", "letterSpacing", "char_spacing", "letter_spacing");
+            def.textStyle = TextAppearanceStyle.overlay(defaults, TextAppearanceStyle.fromFlatAndNested(
+                def.scale, getColor(obj, "color"), getFirstBoolean(obj, "shadow", "withShadow"),
+                def.align, def.charSpacing, parseTextAppearance(obj)));
             def.priority = getInt(obj, "priority");
             if (def.priority == null) def.priority = getInt(obj, "zIndex");
             if (def.priority == null) def.priority = getInt(obj, "z_index");
@@ -274,9 +283,144 @@ public final class GlobalGuiStyleManager {
     }
 
     @Nullable
+    private static TextAppearanceStyle parseTextAppearance(@Nullable JsonObject obj) {
+        JsonObject styleObj = getFirstObject(
+            obj,
+            "textStyle",
+            "text_style",
+            "textAppearance",
+            "text_appearance",
+            "fontStyle",
+            "font_style"
+        );
+        if (styleObj == null) {
+            return null;
+        }
+
+        TextAppearanceStyle style = new TextAppearanceStyle();
+        style.scale = normalizeScale(getFirstFiniteFloat(styleObj, "scale", "fontSize", "font_size"));
+        style.color = getColor(styleObj, "color", "textColor", "text_color");
+        style.shadow = getFirstBoolean(styleObj, "shadow", "withShadow", "with_shadow", "dropShadow", "drop_shadow");
+        style.align = normalizeTextAlign(
+            getFirstString(styleObj, "align", "alignment", "textAlign", "text_align")
+        );
+        style.charSpacing = getFirstFiniteFloat(
+            styleObj,
+            "charSpacing",
+            "characterSpacing",
+            "letterSpacing",
+            "char_spacing",
+            "letter_spacing"
+        );
+        style.lineSpacing = getFirstFiniteFloat(styleObj, "lineSpacing", "line_spacing", "leading");
+        Integer maxWidth = getFirstInt(styleObj, "maxWidth", "max_width", "wrapWidth", "wrap_width", "lineWidth", "line_width");
+        if (maxWidth != null) {
+            style.maxWidth = Integer.valueOf(clamp(maxWidth.intValue(), 0, MAX_TEXT_LINE_WIDTH));
+        }
+        style.wrap = getFirstBoolean(styleObj, "wrap", "wrapText", "wrap_text", "multiLine", "multi_line");
+        return style;
+    }
+
+    @Nullable
+    private static Integer getColor(JsonObject node, String... keys) {
+        for (String key : keys) {
+            JsonElement value = node.get(key);
+            if (value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isNumber()) {
+                int color = value.getAsInt();
+                return (color & 0xFF000000) == 0 ? color | 0xFF000000 : color;
+            }
+        }
+        return parseColor(getFirstString(node, keys));
+    }
+
+    @Nullable
     private static JsonObject getObject(JsonObject obj, String key) {
         JsonElement e = obj.get(key);
         return e != null && e.isJsonObject() ? e.getAsJsonObject() : null;
+    }
+
+    @Nullable
+    private static JsonObject getFirstObject(@Nullable JsonObject obj, String... keys) {
+        if (obj == null || keys == null) {
+            return null;
+        }
+        for (String key : keys) {
+            JsonObject value = getObject(obj, key);
+            if (value != null) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private static String getFirstString(@Nullable JsonObject obj, String... keys) {
+        if (obj == null || keys == null) {
+            return null;
+        }
+        for (String key : keys) {
+            String value = getString(obj, key);
+            if (value != null) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private static Integer getFirstInt(@Nullable JsonObject obj, String... keys) {
+        if (obj == null || keys == null) {
+            return null;
+        }
+        for (String key : keys) {
+            Integer value = getInt(obj, key);
+            if (value != null) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private static Boolean getFirstBoolean(@Nullable JsonObject obj, String... keys) {
+        if (obj == null || keys == null) {
+            return null;
+        }
+        for (String key : keys) {
+            Boolean value = getBoolean(obj, key);
+            if (value != null) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private static Integer parseColor(@Nullable String value) {
+        if (value == null) {
+            return null;
+        }
+        String text = value.trim();
+        if (text.isEmpty()) {
+            return null;
+        }
+        if (text.startsWith("#")) {
+            text = text.substring(1);
+        }
+        if (text.startsWith("0x") || text.startsWith("0X")) {
+            text = text.substring(2);
+        }
+        try {
+            if (text.length() == 6) {
+                return Integer.valueOf((int) (0xFF000000L | Long.parseLong(text, 16)));
+            }
+            if (text.length() == 8) {
+                return Integer.valueOf((int) Long.parseLong(text, 16));
+            }
+            return Integer.valueOf((int) Long.parseLong(text, 10));
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
     }
 
     @Nullable
@@ -361,7 +505,7 @@ public final class GlobalGuiStyleManager {
     }
 
     private static Path resolveStyleDir() {
-        Object mcHome = Launch.blackboard.get("mcLocation");
+        Object mcHome = Launch.blackboard == null ? null : Launch.blackboard.get("mcLocation");
         Path base = mcHome instanceof java.io.File ? ((java.io.File) mcHome).toPath() : Paths.get(".");
         Path dir = base.resolve("config").resolve("mmceguiext").resolve("styles");
         try {
@@ -379,6 +523,8 @@ public final class GlobalGuiStyleManager {
         public Rect tank;
         @Nullable
         public Float defaultCharSpacing;
+        @Nullable
+        public TextAppearanceStyle textStyle;
         public List<TextDef> texts = Collections.emptyList();
         public List<GlobalTextureLayerConfig.LayerDef> layers = Collections.emptyList();
     }
@@ -416,6 +562,8 @@ public final class GlobalGuiStyleManager {
     }
 
     public static class TextDef {
+        @Nullable
+        public String id;
         public int x;
         public int y;
         public String value;
@@ -429,5 +577,7 @@ public final class GlobalGuiStyleManager {
         public Float charSpacing;
         @Nullable
         public Integer priority;
+        @Nullable
+        public TextAppearanceStyle textStyle;
     }
 }

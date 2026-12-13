@@ -1,0 +1,37 @@
+{
+  "registryname": "demo_slot_factory",
+  "mmce_gui_ext": {
+    "factoryController": {
+      "guiWidth": 280, "guiHeight": 213, "centerFullGui": true,
+      "defaultPanelId": "status", "customPanels": ["status,110,10,134,104"],
+      "defaultPageId": "main",
+      "threadLayout": "slots",
+      "threadSlots": [
+        {"id": "core", "match": "core", "index": 0, "x": 8, "y": 40, "width": 84, "height": 30, "priority": 0, "page": "main"},
+        {"id": "first", "match": "normal_index", "index": 0, "x": 8, "y": 73, "width": 84, "height": 30, "priority": 1, "page": "main"},
+        {"id": "next", "match": "auto", "x": 8, "y": 106, "width": 84, "height": 30, "priority": 2, "page": "main", "showProgress": true}
+      ],
+      "texts": [
+        {"x": 50, "y": 18, "value": "生产线程", "textStyle": {"align": "center", "scale": 1.1, "color": "#273647", "shadow": false, "charSpacing": 1}}
+      ],
+      "buttons": [
+        {"x": 10, "y": 171, "width": 80, "height": 20, "label": "线程说明", "action": "subgui", "targetSubGui": "help", "openMode": "modal", "textStyle": {"scale": 0.9, "shadow": false}}
+      ],
+      "subGuis": [{
+        "id": "help", "mode": "modal", "x": 54, "y": 52, "guiWidth": 172, "guiHeight": 108,
+        "draggable": true, "dragHeight": 16, "clampToScreen": true,
+        "modalMask": true, "modalMaskColor": "80000000", "closeOnOutsideClick": true, "consumeOutsideClick": true,
+        "backgroundTexture": "minecraft:textures/blocks/concrete_gray.png",
+        "backgroundTextureWidth": 16, "backgroundTextureHeight": 16, "useNineSlice": false,
+        "showBlueprintInfo": false, "showStructureInfo": false, "showStatusInfo": false,
+        "showParallelismInfo": false, "showPerformanceInfo": false,
+        "threadQueueMode": "hidden",
+        "texts": [
+          {"x": 86, "y": 6, "value": "线程说明", "textStyle": {"align": "center", "color": "#BDE7FF", "shadow": true}},
+          {"x": 10, "y": 26, "value": "先显示第一个核心线程，再显示第一个普通线程和下一个可用线程。", "textStyle": {"color": "#FFFFFF", "maxWidth": 150, "wrap": true, "lineSpacing": 2}}
+        ],
+        "buttons": [{"x": 50, "y": 78, "width": 72, "height": 20, "label": "关闭", "action": "close_subgui"}]
+      }]
+    }
+  }
+}

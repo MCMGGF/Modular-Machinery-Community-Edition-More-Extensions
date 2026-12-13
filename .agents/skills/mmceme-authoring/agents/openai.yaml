@@ -1,0 +1,4 @@
+interface:
+  display_name: "MMCE 更多扩展写法"
+  short_description: "编写和检查 MMCEME 的控制器界面、仓口、AE 总线、配方和 ZS 联动"
+  default_prompt: "请用 $mmceme-authoring 为现有 MMCE 机器添加控制器界面和交互，提供对应的 JSON、ZS、配置开关及验证步骤。"
