@@ -29,6 +29,7 @@ import com.fushu.mmceguiext.common.registry.CustomAEMixedInputBusRegistry;
 import com.fushu.mmceguiext.common.registry.CustomCapacityCardRegistry;
 import com.fushu.mmceguiext.common.block.BlockCustomAEMixedInputBus;
 import com.fushu.mmceguiext.common.item.ItemBlockCustomAEMixedInputBus;
+import com.fushu.mmceguiext.common.integration.ae.AENetworkFailureReporter;
 import com.fushu.mmceguiext.common.requirement.LongFluidIOHandler;
 import com.fushu.mmceguiext.common.requirement.LongGasIOHandler;
 import com.fushu.mmceguiext.common.requirement.LongRequirementAmounts;
@@ -131,6 +132,7 @@ public class TileCustomAEMixedInputBus extends TileColorableMachineComponent imp
     private long lastFullFluidCheckTick = 0;
     private long lastFullGasCheckTick = 0;
     private boolean inTick = false;
+    private final AENetworkFailureReporter aeFailureReporter = new AENetworkFailureReporter();
     private int currentFluidCapacity = FLUID_TANK_CAPACITY;
     private int currentGasCapacity = GAS_TANK_CAPACITY;
 
@@ -870,6 +872,7 @@ public class TileCustomAEMixedInputBus extends TileColorableMachineComponent imp
             pushFluidOverflowToAE(fluidInv);
             pushGasOverflowToAE(gasInv);
         } catch (GridAccessException ex) {
+            aeFailureReporter.report("custom mixed input overflow rebalance", ex);
             trimDisconnectedState();
         }
     }
@@ -1060,8 +1063,11 @@ public class TileCustomAEMixedInputBus extends TileColorableMachineComponent imp
             success |= tickItems();
             success |= tickFluids();
             success |= tickGases();
+            aeFailureReporter.clear();
             return success ? TickRateModulation.FASTER : TickRateModulation.SLOWER;
         } catch (GridAccessException e) {
+            markAllSlotsChanged();
+            aeFailureReporter.report("custom mixed input tick", e);
             return TickRateModulation.IDLE;
         } finally {
             this.inTick = false;
@@ -1132,7 +1138,7 @@ public class TileCustomAEMixedInputBus extends TileColorableMachineComponent imp
                     } else {
                         this.inventory.setStackInSlot(slot, ItemUtils.copyStackWithSize(invStack, invStack.getCount() - countToExtract + left.getCount()));
                     }
-                    success = true;
+                    success |= left.getCount() != countToExtract;
                 }
             }
             return success;
@@ -1203,7 +1209,7 @@ public class TileCustomAEMixedInputBus extends TileColorableMachineComponent imp
                     } else {
                         this.fluidTanks.setFluidInSlot(slot, invStack.copy().setStackSize(invStack.getStackSize() - countToExtract + left.getStackSize()));
                     }
-                    success = true;
+                    success |= left == null || left.getStackSize() != countToExtract;
                 }
             }
             return success;
@@ -1276,6 +1282,7 @@ public class TileCustomAEMixedInputBus extends TileColorableMachineComponent imp
                 } else {
                     GasStack copied = invStack.copy();
                     copied.amount = invStack.amount - capacity;
+                    long requestedAmount = copied.amount;
                     IAEGasStack left = insertGasToAE(inv, copied);
                     if (left == null) {
                         copied = invStack.copy();
@@ -1288,7 +1295,7 @@ public class TileCustomAEMixedInputBus extends TileColorableMachineComponent imp
                         );
                         this.gasTanks.setGas(slot, copied);
                     }
-                    success = true;
+                    success |= left == null || left.getStackSize() != requestedAmount;
                 }
             }
         }
@@ -1442,7 +1449,7 @@ public class TileCustomAEMixedInputBus extends TileColorableMachineComponent imp
             try {
                 this.proxy.getTick().alertDevice(this.proxy.getNode());
             } catch (GridAccessException e) {
-                // NO-OP
+                aeFailureReporter.report("custom mixed input alert", e);
             }
         }
         super.markNoUpdate();
@@ -1514,7 +1521,7 @@ public class TileCustomAEMixedInputBus extends TileColorableMachineComponent imp
         try {
             this.proxy.getTick().alertDevice(this.proxy.getNode());
         } catch (GridAccessException ignored) {
-            // The next periodic full check will retry if the grid is not ready yet.
+            aeFailureReporter.report("custom mixed input grid change alert", ignored);
         }
     }
 
@@ -1918,6 +1925,7 @@ public class TileCustomAEMixedInputBus extends TileColorableMachineComponent imp
             long network = extracted == null ? 0L : Math.max(0L, extracted.getStackSize());
             return LongRequirementAmounts.saturatedAdd(local, Math.min(remaining, network));
         } catch (GridAccessException | RuntimeException e) {
+            aeFailureReporter.report("custom mixed input long fluid transfer", e);
             return local;
         }
     }
@@ -2065,6 +2073,7 @@ public class TileCustomAEMixedInputBus extends TileColorableMachineComponent imp
             long network = extracted == null ? 0L : Math.max(0L, extracted.getStackSize());
             return LongRequirementAmounts.saturatedAdd(local, Math.min(remaining, network));
         } catch (GridAccessException | RuntimeException e) {
+            aeFailureReporter.report("custom mixed input long gas transfer", e);
             return local;
         }
     }
