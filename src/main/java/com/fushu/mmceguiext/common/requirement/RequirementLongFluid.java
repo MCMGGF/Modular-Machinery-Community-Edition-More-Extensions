@@ -21,9 +21,11 @@ import javax.annotation.Nonnull;
 import java.awt.Point;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class RequirementLongFluid extends RequirementFluid {
     private final long requiredAmount;
+    private final AtomicBoolean partialTransferLogged = new AtomicBoolean(false);
 
     public RequirementLongFluid(IOType actionType, Fluid fluid, long requiredAmount) {
         super(actionType, new FluidStack(fluid, LongRequirementAmounts.downcastAmount(requiredAmount)));
@@ -124,18 +126,35 @@ public class RequirementLongFluid extends RequirementFluid {
         if (maxMultiplier <= 0) {
             return 0;
         }
-        long required = LongRequirementAmounts.applyModifiers(context, this, this.requiredAmount);
+        final long required;
+        try {
+            required = LongRequirementAmounts.applyModifiers(context, this, this.requiredAmount);
+        } catch (IllegalStateException precisionFailure) {
+            return 0;
+        }
         if (required <= 0L) {
             return maxMultiplier;
         }
-        long maxRequired = LongRequirementAmounts.saturatedMultiply(required, maxMultiplier);
         List<IFluidHandler> handlers = HybridFluidUtils.castFluidHandlerComponents(components);
-        long available = LongRequirementIO.simulateFluid(this.required, handlers, maxRequired, this.actionType);
-        long completedAmount = LongRequirementAmounts.completeAmount(available, required, maxMultiplier);
-        if (completedAmount <= 0L) {
+        long available = LongRequirementIO.simulateFluid(this.required, handlers, Long.MAX_VALUE, this.actionType);
+        int completed = (int) Math.min((long) maxMultiplier, available / required);
+        if (completed <= 0) {
             return 0;
         }
-        LongRequirementIO.doFluid(this.required, handlers, completedAmount, this.actionType);
+        long completedAmount = LongRequirementAmounts.completeAmount(available, required, completed);
+        long moved = LongRequirementIO.doFluid(this.required, handlers, completedAmount, this.actionType);
+        if (moved != completedAmount) {
+            if (this.partialTransferLogged.compareAndSet(false, true)) {
+                com.fushu.mmceguiext.MMCEGuiExt.logger().error(
+                    "Long fluid requirement execution moved {} of {} for {}. "
+                        + "The recipe will not be credited for an incomplete transfer.",
+                    moved,
+                    completedAmount,
+                    this.required.getFluid().getName()
+                );
+            }
+            return 0;
+        }
         return (int) (completedAmount / required);
     }
 

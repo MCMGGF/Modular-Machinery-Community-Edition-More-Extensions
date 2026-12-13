@@ -73,12 +73,13 @@ public class LongGasRequirementIOTest {
             )
         );
 
-        LongGasRequirementIO.doGas(
+        long moved = LongGasRequirementIO.doGas(
             new GasStack(hydrogen, 1),
             Collections.singletonList(snapshot),
             4_000_000_000L,
             IOType.INPUT
         );
+        assertEquals(4_000_000_000L, moved);
 
         assertEquals(5_000_000_000L, source.firstAmount);
         assertEquals(
@@ -123,9 +124,51 @@ public class LongGasRequirementIOTest {
         assertEquals(250L, LongGasRequirementIO.simulateGas(
             request, Collections.singletonList(snapshot), 250L, IOType.INPUT));
 
-        LongGasRequirementIO.doGas(request, Collections.singletonList(snapshot), 250L, IOType.INPUT);
+        assertEquals(250L, LongGasRequirementIO.doGas(
+            request,
+            Collections.singletonList(snapshot),
+            250L,
+            IOType.INPUT
+        ));
         assertEquals(150L, LongGasRequirementIO.simulateGas(
             request, Collections.singletonList(snapshot), 250L, IOType.INPUT));
+    }
+
+    @Test
+    public void ordinaryGasHandlerCanBeConsumedAcrossSeveralIntSizedChunks() {
+        final Gas hydrogen = new Gas("mmcege_test_chunked_hydrogen", "mmcege_test_chunked_hydrogen");
+        MultiGasTank source = new MultiGasTank(1_500_000_000, 2);
+        source.fill(0, new GasStack(hydrogen, Integer.MAX_VALUE), true);
+        source.fill(1, new GasStack(hydrogen, Integer.MAX_VALUE), true);
+
+        GasStack request = new GasStack(hydrogen, 1);
+        assertEquals(
+            3_000_000_000L,
+            LongGasRequirementIO.simulateGas(
+                request,
+                Collections.<IExtendedGasHandler>singletonList(source),
+                Long.MAX_VALUE,
+                IOType.INPUT
+            )
+        );
+        assertEquals(
+            3_000_000_000L,
+            LongGasRequirementIO.doGas(
+                request,
+                Collections.<IExtendedGasHandler>singletonList(source),
+                Long.MAX_VALUE,
+                IOType.INPUT
+            )
+        );
+        assertEquals(
+            0L,
+            LongGasRequirementIO.simulateGas(
+                request,
+                Collections.<IExtendedGasHandler>singletonList(source),
+                Long.MAX_VALUE,
+                IOType.INPUT
+            )
+        );
     }
 
     private static final class FakeLongGasHandler implements IExtendedGasHandler, LongGasIOHandler {

@@ -119,19 +119,36 @@ public class BlockCustomHatch extends BlockMachineComponent {
     public void breakBlock(World worldIn, @Nonnull BlockPos pos, @Nonnull IBlockState state) {
         if (!worldIn.isRemote && Boolean.TRUE.equals(this.dropNextBreak.get())) {
             TileEntity tile = worldIn.getTileEntity(pos);
-            ItemStack dropped = com.fushu.mmceguiext.common.item.ItemBlockCustomHatch.createStack(this);
-            if (tile instanceof TileCustomHatch) {
-                TileCustomHatch hatch = (TileCustomHatch) tile;
-                NBTTagCompound tag = new NBTTagCompound();
-                hatch.writeDroppedData(tag);
-                String definitionId = hatch.getDefinitionId();
-                String registryId = getRegistryName() == null ? "" : getRegistryName().toString();
-                tag.setString("hatchId", definitionId == null || definitionId.trim().isEmpty() ? registryId : definitionId);
-                dropped.setTagCompound(tag);
-            }
-            spawnAsEntity(worldIn, pos, dropped);
+            spawnAsEntity(worldIn, pos, createDropStack(tile instanceof TileCustomHatch ? (TileCustomHatch) tile : null));
         }
         worldIn.removeTileEntity(pos);
+    }
+
+    @Override
+    public void onBlockExploded(@Nonnull World world, @Nonnull BlockPos pos, @Nonnull net.minecraft.world.Explosion explosion) {
+        if (!world.isRemote) {
+            TileEntity tile = world.getTileEntity(pos);
+            if (tile instanceof TileCustomHatch) {
+                ItemStack dropped = createDropStack((TileCustomHatch) tile);
+                spawnAsEntity(world, pos, dropped);
+            }
+        }
+        // getDrops/dropBlockAsItemWithChance are intentionally empty. Emit exactly one
+        // state-preserving hatch item here before vanilla removes the tile entity.
+        super.onBlockExploded(world, pos, explosion);
+    }
+
+    private ItemStack createDropStack(@Nullable TileCustomHatch hatch) {
+        ItemStack dropped = com.fushu.mmceguiext.common.item.ItemBlockCustomHatch.createStack(this);
+        if (hatch != null) {
+            NBTTagCompound tag = new NBTTagCompound();
+            hatch.writeDroppedData(tag);
+            String definitionId = hatch.getDefinitionId();
+            String registryId = getRegistryName() == null ? "" : getRegistryName().toString();
+            tag.setString("hatchId", definitionId == null || definitionId.trim().isEmpty() ? registryId : definitionId);
+            dropped.setTagCompound(tag);
+        }
+        return dropped;
     }
 
     @Override

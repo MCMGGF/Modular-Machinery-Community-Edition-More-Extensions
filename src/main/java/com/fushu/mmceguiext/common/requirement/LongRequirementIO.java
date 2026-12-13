@@ -38,11 +38,12 @@ public final class LongRequirementIO {
         return total;
     }
 
-    public static void doFluid(FluidStack stack, List<IFluidHandler> handlers, long maxAmount, IOType actionType) {
+    public static long doFluid(FluidStack stack, List<IFluidHandler> handlers, long maxAmount, IOType actionType) {
         if (stack == null || handlers == null || maxAmount <= 0L) {
-            return;
+            return 0L;
         }
         long remaining = maxAmount;
+        long movedTotal = 0L;
         for (IFluidHandler handler : handlers) {
             if (handler == null || remaining <= 0L) {
                 continue;
@@ -53,8 +54,11 @@ public final class LongRequirementIO {
             } else {
                 moved = doFluidFallback(stack, handler, remaining, actionType);
             }
-            remaining -= clampMoved(moved, remaining);
+            long movedThisHandler = clampMoved(moved, remaining);
+            movedTotal += movedThisHandler;
+            remaining -= movedThisHandler;
         }
+        return movedTotal;
     }
 
     public static boolean hasLongFluidHandler(List<ProcessingComponent<?>> components) {
@@ -102,7 +106,42 @@ public final class LongRequirementIO {
     }
 
     private static long simulateFluidFallback(FluidStack stack, IFluidHandler handler, long maxAmount, IOType actionType) {
-        return fluidFallback(stack, handler, maxAmount, actionType, false);
+        if (stack == null || handler == null || maxAmount <= 0L) {
+            return 0L;
+        }
+        IFluidTankProperties[] properties = handler.getTankProperties();
+        if (properties == null) {
+            return 0L;
+        }
+        long total = 0L;
+        for (IFluidTankProperties property : properties) {
+            if (property == null || total >= maxAmount) {
+                continue;
+            }
+            long remaining = maxAmount - total;
+            FluidStack contents = property.getContents();
+            if (actionType == IOType.INPUT) {
+                if (!property.canDrain() || !property.canDrainFluidType(stack)
+                    || contents == null || !contents.isFluidEqual(stack)) {
+                    continue;
+                }
+                total = LongRequirementAmounts.saturatedAdd(
+                    total,
+                    Math.min(remaining, Math.max(0L, contents.amount))
+                );
+            } else {
+                if (!property.canFill() || !property.canFillFluidType(stack)) {
+                    continue;
+                }
+                if (contents != null && !contents.isFluidEqual(stack)) {
+                    continue;
+                }
+                long stored = contents == null ? 0L : Math.max(0L, contents.amount);
+                long free = Math.max(0L, (long) property.getCapacity() - stored);
+                total = LongRequirementAmounts.saturatedAdd(total, Math.min(remaining, free));
+            }
+        }
+        return Math.min(maxAmount, total);
     }
 
     private static long doFluidFallback(FluidStack stack, IFluidHandler handler, long maxAmount, IOType actionType) {
@@ -130,7 +169,7 @@ public final class LongRequirementIO {
                 break;
             }
             moved += step;
-            if (!doTransfer || step < copy.amount) {
+            if (!doTransfer) {
                 break;
             }
         }
@@ -360,6 +399,10 @@ public final class LongRequirementIO {
                 FluidStack contents = property.getContents();
                 if (contents != null && contents.amount > 0) {
                     getOrCreateState(contents);
+                } else {
+                    // Keep empty tank capacity in the snapshot so output requirements
+                    // can be checked before a fluid has been inserted.
+                    this.states.add(new FluidState(null, 0L, Math.max(0L, property.getCapacity())));
                 }
             }
         }
@@ -444,7 +487,25 @@ public final class LongRequirementIO {
 
         private FluidState getOrCreateState(FluidStack stack) {
             for (FluidState state : this.states) {
-                if (state.prototype.isFluidEqual(stack)) {
+                if (state.prototype != null && state.prototype.isFluidEqual(stack)) {
+                    return state;
+                }
+            }
+            for (FluidState state : this.states) {
+                if (state.prototype == null && state.amount <= 0L) {
+                    state.prototype = stack.copy();
+                    state.prototype.amount = 1;
+                    long amount = clampMoved(
+                        this.source.mmceguiext$simulateFluidIO(state.prototype, Long.MAX_VALUE, IOType.INPUT),
+                        Long.MAX_VALUE
+                    );
+                    long outputLimit = Long.MAX_VALUE - amount;
+                    long free = clampMoved(
+                        this.source.mmceguiext$simulateFluidIO(state.prototype, outputLimit, IOType.OUTPUT),
+                        outputLimit
+                    );
+                    state.amount = amount;
+                    state.capacity = LongRequirementAmounts.saturatedAdd(amount, free);
                     return state;
                 }
             }
@@ -469,9 +530,9 @@ public final class LongRequirementIO {
         }
 
         private static final class FluidState {
-            private final FluidStack prototype;
+            private FluidStack prototype;
             private long amount;
-            private final long capacity;
+            private long capacity;
 
             private FluidState(FluidStack prototype, long amount, long capacity) {
                 this.prototype = prototype;
@@ -515,12 +576,15 @@ public final class LongRequirementIO {
 
             @Override
             public boolean canFillFluidType(FluidStack fluidStack) {
-                return fluidStack != null && this.state.prototype.isFluidEqual(fluidStack);
+                return fluidStack != null
+                    && (this.state.prototype == null || this.state.prototype.isFluidEqual(fluidStack));
             }
 
             @Override
             public boolean canDrainFluidType(FluidStack fluidStack) {
-                return fluidStack != null && this.state.prototype.isFluidEqual(fluidStack);
+                return fluidStack != null
+                    && this.state.prototype != null
+                    && this.state.prototype.isFluidEqual(fluidStack);
             }
         }
     }

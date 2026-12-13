@@ -1,6 +1,6 @@
 # Modular Machinery: Community Edition More Extensions Wiki (formerly MMCEGE)
 
-**Modular Machinery: Community Edition More Extensions (MMCEME)** · MC `1.12.2` · version `1.4.1`
+**Modular Machinery: Community Edition More Extensions (MMCEME)** · MC `1.12.2` · version `1.4.2`
 
 > The public brand changed because the project now covers more than GUI editing. The mod id, configuration path, Java packages, public API, and CraftTweaker namespace remain unchanged.
 
@@ -33,7 +33,7 @@
 
 ```powershell
 .\mmce-src\gradlew.bat -p .\mmce-gui-ext build
-# -> mmce-gui-ext/build/libs/Modular-Machinery-Community-Edition-More-Extensions-1.4.1.jar
+# -> mmce-gui-ext/build/libs/Modular-Machinery-Community-Edition-More-Extensions-1.4.2.jar
 ```
 
 ---
@@ -41,51 +41,7 @@
 <a name="中文"></a>
 # 中文
 
-**MMCE 更多扩展（MMCEME）** · MC `1.12.2` · 版本 `1.4.1`
-
-Modular Machinery: Community Edition More Extensions is an addon for **Modular Machinery: Community Edition** (the KasumiNova fork). It bundles the controller GUI, custom hatches, custom AE buses, Long V2 requirements, dynamic visuals, and optional static parallel-controller tiers:
-
-> Formerly known as MMCE GUI Edit / MMCEGE. The mod id, configuration path, Java packages, public API, and CraftTweaker namespace remain unchanged.
-
-| Subsystem | What it gives you | Page |
-|---|---|---|
-| Controller GUI | Resizable, texture-driven, multi-panel controller GUIs (replace MMCE machine/factory controller screens) | [Controller GUI](Controller-GUI-EN) |
-| Custom Hatches | Define new fluid/gas/item/energy hatch **blocks** from JSON, no code | [Custom Hatches](Custom-Hatches-EN) |
-| Custom AE2 Buses | ME item input + mixed (item+fluid+gas) input/output buses, from JSON | [Custom AE2 Buses](Custom-AE-Buses-EN) |
-| Long-Capacity Requirements | Experimental opt-in support for fluid/gas recipe amounts beyond the vanilla `int` limit (~2.1 billion mB) | [Long-Capacity Requirements](Long-Capacity-Requirements-EN) |
-| Static Parallel-Controller Tiers | Experimental opt-in `mmceme_0` ... `mmceme_15` tiers with configurable maximum parallelism | [README configuration](https://github.com/MCMGGF/Modular-Machinery-Community-Edition-More-Extensions#optional-static-parallel-controller-tiers--可选静态并行控制器等级) |
-
-### Dependencies
-
-- **Required**: `modularmachinery` (CE), `mekanism`
-- **Optional**: `appliedenergistics2` (AE2 Extended Life) or `ae2` (AE2S), `mekeng` (required only for classic custom AE mixed buses), The One Probe, AE2 Fluid Crafting Rework, GregTech CE, HEI/JEI, GeckoLib
-
-### Config directories MMCEME reads at startup
-
-| Path | Purpose |
-|---|---|
-| `config/mmceguiext/client.cfg` | Global client config |
-| `config/modularmachinery/machinery/*.json` (`mmce_gui_ext` node) | Per-machine controller GUI override |
-| `config/mmceguiext/custom_hatches/*.json` | Custom hatch definitions; requires `customContent.enableCustomHatches=true` |
-| `config/mmceguiext/custom_ae_item_input_buses/*.json` | ME item input bus definitions; requires `customContent.enableCustomAEBuses=true` |
-| `config/mmceguiext/custom_ae_mixed_input_buses/*.json` | Mixed input bus definitions; requires `customContent.enableCustomAEBuses=true` |
-| `config/mmceguiext/custom_ae_mixed_output_buses/*.json` | Mixed output bus definitions; requires `customContent.enableCustomAEBuses=true` |
-
-> Hatch / bus JSON registration is opt-in and scanned **at game start** — edits require a restart, not `/ct reload`. Controller GUI machine JSON reloads more eagerly; ZS lines can be `/ct reload`ed.
-
-### Build
-
-```powershell
-.\mmce-src\gradlew.bat -p .\mmce-gui-ext build
-# -> build/libs/Modular-Machinery-Community-Edition-More-Extensions-1.4.1.jar
-```
-
----
-
-<a name="中文"></a>
-# 中文
-
-**MMCE 更多扩展（MMCEME）** · MC `1.12.2` · 版本 `1.4.1`
+**MMCE 更多扩展（MMCEME）** · MC `1.12.2` · 版本 `1.4.2`
 
 MMCE 更多扩展是 **Modular Machinery: Community Edition**（KasumiNova 分支）的附属模组，包含五个子系统：
 
@@ -121,5 +77,5 @@ MMCE 更多扩展是 **Modular Machinery: Community Edition**（KasumiNova 分�
 
 ```powershell
 .\mmce-src\gradlew.bat -p .\mmce-gui-ext build
-# -> build/libs/Modular-Machinery-Community-Edition-More-Extensions-1.4.1.jar
+# -> build/libs/Modular-Machinery-Community-Edition-More-Extensions-1.4.2.jar
 ```

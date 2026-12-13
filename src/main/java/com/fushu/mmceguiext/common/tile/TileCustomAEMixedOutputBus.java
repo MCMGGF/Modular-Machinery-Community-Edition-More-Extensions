@@ -24,12 +24,14 @@ import appeng.util.Platform;
 import com.fushu.mmceguiext.api.machine.IMultiMachineComponentProvider;
 import com.fushu.mmceguiext.common.block.BlockCustomAEMixedOutputBus;
 import com.fushu.mmceguiext.common.item.ItemBlockCustomAEMixedOutputBus;
+import com.fushu.mmceguiext.common.integration.ae.AENetworkFailureReporter;
 import com.fushu.mmceguiext.common.registry.CustomAEMixedOutputBusRegistry;
 import com.fushu.mmceguiext.common.registry.CustomCapacityCardRegistry;
 import com.fushu.mmceguiext.common.util.CustomIdValidator;
 import com.fushu.mmceguiext.common.requirement.LongFluidIOHandler;
 import com.fushu.mmceguiext.common.requirement.LongGasIOHandler;
 import com.fushu.mmceguiext.common.requirement.LongRequirementAmounts;
+import com.fushu.mmceguiext.common.storage.LongGasInventory;
 import com.mekeng.github.common.me.data.IAEGasStack;
 import com.mekeng.github.common.me.data.impl.AEGasStack;
 import com.mekeng.github.common.me.inventory.IGasInventoryHost;
@@ -96,10 +98,12 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
     protected final appeng.api.storage.channels.IFluidStorageChannel fluidChannel = AEApi.instance().storage().getStorageChannel(appeng.api.storage.channels.IFluidStorageChannel.class);
     protected final IGasStorageChannel gasChannel = AEApi.instance().storage().getStorageChannel(IGasStorageChannel.class);
 
+    private long currentFluidCapacity = FLUID_TANK_CAPACITY;
+    private long currentGasCapacity = GAS_TANK_CAPACITY;
     private IOInventory inventory = buildInventory();
     private IOInventory capacityCardInventory = buildCapacityCardInventory(1);
     private AEFluidInventoryUpgradeable fluidTanks = createFluidTanks(DEFAULT_TANK_SLOT_COUNT);
-    private GasInventory gasTanks = createGasTanks(DEFAULT_TANK_SLOT_COUNT);
+    private LongGasInventory gasTanks = createGasTanks(DEFAULT_TANK_SLOT_COUNT);
     private GasInventoryHandler gasHandler = new GasInventoryHandler(gasTanks);
     private int activeItemSlots = DEFAULT_ITEM_SLOT_COUNT;
     private int activeFluidSlots = DEFAULT_TANK_SLOT_COUNT;
@@ -115,8 +119,7 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
     private long lastFullFluidCheckTick = 0;
     private long lastFullGasCheckTick = 0;
     private boolean inTick = false;
-    private int currentFluidCapacity = FLUID_TANK_CAPACITY;
-    private int currentGasCapacity = GAS_TANK_CAPACITY;
+    private final AENetworkFailureReporter aeFailureReporter = new AENetworkFailureReporter();
 
     private String definitionId = "";
     private final CombinedBusHandler combinedHandler = new CombinedBusHandler();
@@ -162,8 +165,8 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
         return new AEFluidInventoryUpgradeable(this, Math.max(1, slotCount), FLUID_TANK_CAPACITY);
     }
 
-    private GasInventory createGasTanks(final int slotCount) {
-        return new GasInventory(Math.max(1, slotCount), GAS_TANK_CAPACITY, this);
+    private LongGasInventory createGasTanks(final int slotCount) {
+        return new LongGasInventory(Math.max(1, slotCount), this.currentGasCapacity, this);
     }
 
     private IOInventory buildCapacityCardInventory(int size) {
@@ -210,7 +213,7 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
         IOInventory oldInventory = this.inventory;
         NBTTagCompound fluidData = new NBTTagCompound();
         this.fluidTanks.writeToNBT(fluidData, "tanks");
-        NBTTagCompound gasData = this.gasTanks.save();
+        NBTTagCompound gasData = this.gasTanks.saveLong();
 
         this.inventory = buildInventory(Math.max(this.inventory.getSlots(), physicalItemSlots));
         copyInventory(oldInventory, this.inventory);
@@ -219,7 +222,7 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
         this.gasHandler = new GasInventoryHandler(this.gasTanks);
 
         this.fluidTanks.readFromNBT(fluidData, "tanks");
-        this.gasTanks.load(gasData);
+        this.gasTanks.loadLong(gasData);
         bindInventoryListener();
         this.changedItemSlots = new boolean[this.inventory.getSlots()];
         this.changedFluidSlots = new boolean[this.fluidTanks.getSlots()];
@@ -365,7 +368,11 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
         this.definitionId = id == null ? "" : id;
         configureStorageLayout();
         this.fluidTanks.readFromNBT(compound, "tanks");
-        this.gasTanks.load(compound.getCompoundTag("gasTanks"));
+        if (compound.hasKey("longGasTanks", 10)) {
+            this.gasTanks.loadLong(compound.getCompoundTag("longGasTanks"));
+        } else {
+            this.gasTanks.loadLegacy(compound.getCompoundTag("gasTanks"));
+        }
         recalculateCapacityFromCards();
         this.changedItemSlots = new boolean[this.inventory.getSlots()];
         this.changedFluidSlots = new boolean[this.fluidTanks.getSlots()];
@@ -379,7 +386,7 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
         compound.setTag("inventory", this.inventory.writeNBT());
         compound.setTag(CAPACITY_CARD_TAG, this.capacityCardInventory.writeNBT());
         this.fluidTanks.writeToNBT(compound, "tanks");
-        compound.setTag("gasTanks", this.gasTanks.save());
+        compound.setTag("longGasTanks", this.gasTanks.saveLong());
         compound.setString("definitionId", this.definitionId == null ? "" : this.definitionId);
     }
 
@@ -387,7 +394,7 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
         compound.setTag("inventory", this.inventory.writeNBT());
         compound.setTag(CAPACITY_CARD_TAG, this.capacityCardInventory.writeNBT());
         this.fluidTanks.writeToNBT(compound, "tanks");
-        compound.setTag("gasTanks", this.gasTanks.save());
+        compound.setTag("longGasTanks", this.gasTanks.saveLong());
         compound.setString("definitionId", this.definitionId == null ? "" : this.definitionId);
     }
 
@@ -407,7 +414,11 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
         }
         configureStorageLayout();
         this.fluidTanks.readFromNBT(compound, "tanks");
-        this.gasTanks.load(compound.getCompoundTag("gasTanks"));
+        if (compound.hasKey("longGasTanks", 10)) {
+            this.gasTanks.loadLong(compound.getCompoundTag("longGasTanks"));
+        } else {
+            this.gasTanks.loadLegacy(compound.getCompoundTag("gasTanks"));
+        }
         recalculateCapacityFromCards();
         this.changedItemSlots = new boolean[this.inventory.getSlots()];
         this.changedFluidSlots = new boolean[this.fluidTanks.getSlots()];
@@ -447,6 +458,14 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
     }
 
     public GasInventory getGasTanks() {
+        return this.gasTanks;
+    }
+
+    public long getFluidCapacityLong() {
+        return this.currentFluidCapacity;
+    }
+
+    public LongGasInventory getLongGasTanks() {
         return this.gasTanks;
     }
 
@@ -825,7 +844,10 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
             success |= tickItems();
             success |= tickFluids();
             success |= tickGases();
+            aeFailureReporter.clear();
         } catch (GridAccessException ignored) {
+            markAllSlotsChanged();
+            aeFailureReporter.report("custom mixed output tick", ignored);
             return TickRateModulation.IDLE;
         } finally {
             this.inTick = false;
@@ -940,28 +962,35 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
                 }
                 changedGasSlots[slot] = false;
                 GasStack gas = gasTanks.getGasStack(slot);
-                if (gas == null) {
+                long amount = gasTanks.getAmount(slot);
+                if (gas == null || amount <= 0L) {
                     continue;
                 }
-                IAEGasStack left = Platform.poweredInsert(proxy.getEnergy(), inv, AEGasStack.of(gas), source);
+                IAEGasStack request = AEGasStack.of(gas);
+                if (request == null) {
+                    continue;
+                }
+                request.setStackSize(amount);
+                IAEGasStack left = Platform.poweredInsert(proxy.getEnergy(), inv, request, source);
                 if (left == null) {
-                    gasTanks.setGas(slot, null);
+                    gasTanks.setGasLong(slot, null, 0L);
                     success = true;
                 } else {
                     long remaining = LongRequirementAmounts.clampReportedAmount(
-                        gas.amount,
+                        amount,
                         left.getStackSize()
                     );
                     if (remaining <= 0L) {
-                        gasTanks.setGas(slot, null);
+                        gasTanks.setGasLong(slot, null, 0L);
                         success = true;
                     } else {
                         GasStack remainingGas = left.getGasStack();
-                        if (remainingGas != null) {
-                            remainingGas.amount = LongRequirementAmounts.downcastAmount(remaining);
-                            gasTanks.setGas(slot, remainingGas);
-                            success |= remaining != gas.amount;
-                        }
+                        gasTanks.setGasLong(
+                            slot,
+                            remainingGas == null ? gas : remainingGas,
+                            remaining
+                        );
+                        success |= remaining != amount;
                     }
                 }
             }
@@ -1070,33 +1099,26 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
             flatFluid = LongRequirementAmounts.saturatedAdd(flatFluid, modifier.flatFluid);
             flatGas = LongRequirementAmounts.saturatedAdd(flatGas, modifier.flatGas);
         }
-        int newFluidCapacity = clampCapacity(FLUID_TANK_CAPACITY, multiplier, flatFluid);
-        int newGasCapacity = clampCapacity(GAS_TANK_CAPACITY, multiplier, flatGas);
+        long newFluidCapacity = clampCapacity(FLUID_TANK_CAPACITY, multiplier, flatFluid);
+        long newGasCapacity = clampCapacity(GAS_TANK_CAPACITY, multiplier, flatGas);
         if (newFluidCapacity == this.currentFluidCapacity && newGasCapacity == this.currentGasCapacity) {
             return;
         }
         this.currentFluidCapacity = newFluidCapacity;
         this.currentGasCapacity = newGasCapacity;
-        this.fluidTanks.setCapacity(newFluidCapacity);
-        resizeGasTankCapacity(newGasCapacity);
+        this.fluidTanks.setCapacity(LongRequirementAmounts.downcastAmount(newFluidCapacity));
+        this.gasTanks.setCapacity(newGasCapacity);
         markAllSlotsChanged();
         tryRebalanceOverCapacity();
         markDirty();
     }
 
-    private void resizeGasTankCapacity(int capacity) {
-        NBTTagCompound tankData = this.gasTanks.save();
-        this.gasTanks = new GasInventory(Math.max(1, this.gasTanks.size()), capacity, this);
-        this.gasTanks.load(tankData);
-        this.gasHandler = new GasInventoryHandler(this.gasTanks);
-    }
-
-    private int clampCapacity(int baseCapacity, double multiplier, long flatBonus) {
+    private long clampCapacity(int baseCapacity, double multiplier, long flatBonus) {
         double safeMultiplier = Double.isFinite(multiplier) && multiplier > 0.0D ? multiplier : 1.0D;
         double scaled = Math.max(1.0D, baseCapacity * safeMultiplier);
         long scaledCapacity = scaled >= Long.MAX_VALUE ? Long.MAX_VALUE : Math.max(1L, Math.round(scaled));
         long capacity = LongRequirementAmounts.saturatedAdd(scaledCapacity, Math.max(0L, flatBonus));
-        return LongRequirementAmounts.downcastAmount(Math.max(1L, capacity));
+        return Math.max(1L, capacity);
     }
 
     private void markAllSlotsChanged() {
@@ -1115,6 +1137,7 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
             pushFluidOverflowToAE(fluidInv);
             pushGasOverflowToAE(gasInv);
         } catch (GridAccessException ignored) {
+            aeFailureReporter.report("custom mixed output overflow rebalance", ignored);
         }
     }
 
@@ -1139,20 +1162,28 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
     private void pushGasOverflowToAE(IMEMonitor<IAEGasStack> inv) throws GridAccessException {
         for (int slot = 0; slot < getActiveGasSlotBound(); slot++) {
             GasStack stack = this.gasTanks.getGasStack(slot);
-            if (stack == null || stack.amount <= this.currentGasCapacity) {
+            long amount = this.gasTanks.getAmount(slot);
+            if (stack == null || amount <= this.currentGasCapacity) {
                 continue;
             }
-            GasStack overflow = stack.copy();
-            overflow.amount = stack.amount - this.currentGasCapacity;
-            IAEGasStack left = Platform.poweredInsert(this.proxy.getEnergy(), inv, AEGasStack.of(overflow), this.source);
+            long overflowAmount = amount - this.currentGasCapacity;
+            IAEGasStack overflow = AEGasStack.of(stack);
+            if (overflow == null) {
+                continue;
+            }
+            overflow.setStackSize(overflowAmount);
+            IAEGasStack left = Platform.poweredInsert(this.proxy.getEnergy(), inv, overflow, this.source);
             long remainingOverflow = left == null
                 ? 0L
-                : Math.min((long) overflow.amount, Math.max(0L, left.getStackSize()));
-            GasStack resized = stack.copy();
-            resized.amount = LongRequirementAmounts.downcastAmount(
+                : LongRequirementAmounts.clampReportedAmount(
+                    overflowAmount,
+                    left.getStackSize()
+                );
+            this.gasTanks.setGasLong(
+                slot,
+                stack,
                 LongRequirementAmounts.saturatedAdd(this.currentGasCapacity, remainingOverflow)
             );
-            this.gasTanks.setGas(slot, resized);
         }
     }
 
@@ -1162,6 +1193,7 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
             try {
                 proxy.getTick().alertDevice(proxy.getNode());
             } catch (GridAccessException ignored) {
+                aeFailureReporter.report("custom mixed output alert", ignored);
             }
         }
         super.markNoUpdate();
@@ -1194,7 +1226,7 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
         try {
             this.proxy.getTick().alertDevice(this.proxy.getNode());
         } catch (GridAccessException ignored) {
-            // The next periodic full check will retry if the grid is not ready yet.
+            aeFailureReporter.report("custom mixed output grid change alert", ignored);
         }
     }
 
@@ -1371,18 +1403,9 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
         if (resource == null || resource.amount <= 0) {
             return 0;
         }
-        net.minecraftforge.fluids.FluidStack insert = resource.copy();
-        int filled = 0;
-        int slotBound = getActiveFluidSlotBound();
-        for (int slot = 0; slot < slotBound && insert.amount > 0; slot++) {
-            if (!isFluidSlotDefined(slot)) {
-                continue;
-            }
-            int slotFilled = this.fluidTanks.fill(slot, insert, doFill);
-            filled += slotFilled;
-            insert.amount -= slotFilled;
-        }
-        return filled;
+        return LongRequirementAmounts.downcastAmount(
+            fillActiveFluidLong(resource, resource.amount, doFill)
+        );
     }
 
     private long doLongFluidOutput(net.minecraftforge.fluids.FluidStack stack,
@@ -1392,7 +1415,7 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
             return 0L;
         }
         long local = doTransfer
-            ? fillActiveFluidLong(stack, maxAmount)
+            ? fillActiveFluidLong(stack, maxAmount, true)
             : simulateActiveFluidFillLong(stack, maxAmount);
         long remaining = maxAmount - local;
         if (remaining <= 0L || !this.proxy.isActive()) {
@@ -1417,6 +1440,7 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
             long network = Math.max(0L, remaining - Math.min(remaining, rejected));
             return LongRequirementAmounts.saturatedAdd(local, network);
         } catch (GridAccessException | RuntimeException e) {
+            aeFailureReporter.report("custom mixed output long fluid transfer", e);
             return local;
         }
     }
@@ -1445,20 +1469,41 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
         return capacity;
     }
 
-    private long fillActiveFluidLong(net.minecraftforge.fluids.FluidStack stack, long maxAmount) {
+    private long fillActiveFluidLong(net.minecraftforge.fluids.FluidStack stack,
+                                    long maxAmount,
+                                    boolean doTransfer) {
         long filled = 0L;
-        while (filled < maxAmount) {
-            long remaining = maxAmount - filled;
-            net.minecraftforge.fluids.FluidStack request = stack.copy();
-            request.amount = LongRequirementAmounts.downcastAmount(remaining);
-            int step = fillActiveFluid(request, true);
-            if (step <= 0) {
-                break;
+        int slotBound = getActiveFluidSlotBound();
+        for (int slot = 0; slot < slotBound && filled < maxAmount; slot++) {
+            if (!isFluidSlotDefined(slot)) {
+                continue;
             }
-            filled += Math.min((long) step, remaining);
-            if (step < request.amount) {
-                break;
+            IAEFluidStack stored = this.fluidTanks.getFluidInSlot(slot);
+            if (stored != null) {
+                net.minecraftforge.fluids.FluidStack storedStack = stored.getFluidStack();
+                if (storedStack == null || !storedStack.isFluidEqual(stack)) {
+                    continue;
+                }
             }
+            long storedAmount = stored == null ? 0L : Math.max(0L, stored.getStackSize());
+            long free = Math.max(0L, this.currentFluidCapacity - storedAmount);
+            long moved = Math.min(maxAmount - filled, free);
+            if (moved <= 0L) {
+                continue;
+            }
+            if (doTransfer) {
+                IAEFluidStack next = stored == null
+                    ? this.fluidChannel.createStack(stack)
+                    : stored.copy();
+                if (next == null) {
+                    continue;
+                }
+                this.fluidTanks.setFluidInSlot(
+                    slot,
+                    next.setStackSize(LongRequirementAmounts.saturatedAdd(storedAmount, moved))
+                );
+            }
+            filled = LongRequirementAmounts.saturatedAdd(filled, moved);
         }
         return filled;
     }
@@ -1468,25 +1513,13 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
         if (resource == null || resource.amount <= 0) {
             return null;
         }
-        net.minecraftforge.fluids.FluidStack remaining = resource.copy();
-        net.minecraftforge.fluids.FluidStack drained = null;
-        int slotBound = getActiveFluidSlotBound();
-        for (int slot = 0; slot < slotBound && remaining.amount > 0; slot++) {
-            if (!isFluidSlotDefined(slot)) {
-                continue;
-            }
-            net.minecraftforge.fluids.FluidStack slotDrained = this.fluidTanks.drain(slot, remaining, doDrain);
-            if (slotDrained == null || slotDrained.amount <= 0) {
-                continue;
-            }
-            if (drained == null) {
-                drained = slotDrained.copy();
-            } else {
-                drained.amount += slotDrained.amount;
-            }
-            remaining.amount -= slotDrained.amount;
+        long drained = drainActiveFluidLong(resource, resource.amount, doDrain);
+        if (drained <= 0L) {
+            return null;
         }
-        return drained;
+        net.minecraftforge.fluids.FluidStack result = resource.copy();
+        result.amount = LongRequirementAmounts.downcastAmount(drained);
+        return result;
     }
 
     @Nullable
@@ -1494,25 +1527,56 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
         if (maxDrain <= 0) {
             return null;
         }
-        net.minecraftforge.fluids.FluidStack drained = null;
-        int remaining = maxDrain;
-        int slotBound = getActiveFluidSlotBound();
-        for (int slot = 0; slot < slotBound && remaining > 0; slot++) {
+        net.minecraftforge.fluids.FluidStack first = null;
+        for (int slot = 0; slot < getActiveFluidSlotBound(); slot++) {
             if (!isFluidSlotDefined(slot)) {
                 continue;
             }
-            net.minecraftforge.fluids.FluidStack slotDrained = this.fluidTanks.drain(slot, remaining, doDrain);
-            if (slotDrained == null || slotDrained.amount <= 0) {
-                continue;
-            }
-            if (drained == null) {
-                drained = slotDrained.copy();
-            } else if (drained.isFluidEqual(slotDrained)) {
-                drained.amount += slotDrained.amount;
-            } else {
+            IAEFluidStack stored = this.fluidTanks.getFluidInSlot(slot);
+            if (stored != null && stored.getFluidStack() != null && stored.getStackSize() > 0L) {
+                first = stored.getFluidStack().copy();
                 break;
             }
-            remaining -= slotDrained.amount;
+        }
+        if (first == null) {
+            return null;
+        }
+        first.amount = maxDrain;
+        return drainActiveFluid(first, doDrain);
+    }
+
+    private long drainActiveFluidLong(net.minecraftforge.fluids.FluidStack stack,
+                                      long maxAmount,
+                                      boolean doTransfer) {
+        if (stack == null || maxAmount <= 0L) {
+            return 0L;
+        }
+        long drained = 0L;
+        int slotBound = getActiveFluidSlotBound();
+        for (int slot = 0; slot < slotBound && drained < maxAmount; slot++) {
+            if (!isFluidSlotDefined(slot)) {
+                continue;
+            }
+            IAEFluidStack stored = this.fluidTanks.getFluidInSlot(slot);
+            if (stored == null || stored.getStackSize() <= 0L) {
+                continue;
+            }
+            net.minecraftforge.fluids.FluidStack storedStack = stored.getFluidStack();
+            if (storedStack == null || !storedStack.isFluidEqual(stack)) {
+                continue;
+            }
+            long moved = Math.min(maxAmount - drained, stored.getStackSize());
+            if (moved <= 0L) {
+                continue;
+            }
+            if (doTransfer) {
+                long remaining = stored.getStackSize() - moved;
+                this.fluidTanks.setFluidInSlot(
+                    slot,
+                    remaining > 0L ? stored.copy().setStackSize(remaining) : null
+                );
+            }
+            drained = LongRequirementAmounts.saturatedAdd(drained, moved);
         }
         return drained;
     }
@@ -1528,7 +1592,7 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
             if (!isGasSlotDefined(slot)) {
                 continue;
             }
-            int slotReceived = this.gasTanks.addGas(slot, remaining, doTransfer);
+            int slotReceived = this.gasTanks.addGas(slot, remaining, !doTransfer);
             received += slotReceived;
             remaining.amount -= slotReceived;
         }
@@ -1565,6 +1629,7 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
             long network = Math.max(0L, remaining - Math.min(remaining, rejected));
             return LongRequirementAmounts.saturatedAdd(local, network);
         } catch (GridAccessException | RuntimeException e) {
+            aeFailureReporter.report("custom mixed output long gas transfer", e);
             return local;
         }
     }
@@ -1580,8 +1645,8 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
             if (stored != null && !stored.isGasEqual(stack)) {
                 continue;
             }
-            long storedAmount = stored == null ? 0L : Math.max(0L, (long) stored.amount);
-            long free = Math.max(0L, (long) this.currentGasCapacity - storedAmount);
+            long storedAmount = stored == null ? 0L : this.gasTanks.getAmount(slot);
+            long free = Math.max(0L, this.currentGasCapacity - storedAmount);
             capacity = LongRequirementAmounts.saturatedAdd(
                 capacity,
                 Math.min(maxAmount - capacity, free)
@@ -1592,17 +1657,19 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
 
     private long receiveActiveGasLong(GasStack stack, long maxAmount) {
         long received = 0L;
-        while (received < maxAmount) {
-            long remaining = maxAmount - received;
-            GasStack request = stack.copy();
-            request.amount = LongRequirementAmounts.downcastAmount(remaining);
-            int step = receiveActiveGas(request, true);
-            if (step <= 0) {
-                break;
+        int slotBound = getActiveGasSlotBound();
+        for (int slot = 0; slot < slotBound && received < maxAmount; slot++) {
+            if (!isGasSlotDefined(slot)) {
+                continue;
             }
-            received += Math.min((long) step, remaining);
-            if (step < request.amount) {
-                break;
+            long moved = this.gasTanks.addGasLong(
+                slot,
+                stack,
+                Math.min(maxAmount - received, Long.MAX_VALUE),
+                true
+            );
+            if (moved > 0L) {
+                received = LongRequirementAmounts.saturatedAdd(received, moved);
             }
         }
         return received;
@@ -1620,7 +1687,7 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
             if (!isGasSlotDefined(slot)) {
                 continue;
             }
-            GasStack slotDrawn = this.gasTanks.removeGas(slot, remaining, doTransfer);
+            GasStack slotDrawn = this.gasTanks.removeGas(slot, remaining, !doTransfer);
             if (slotDrawn == null || slotDrawn.amount <= 0) {
                 continue;
             }
@@ -1646,7 +1713,9 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
             if (!isGasSlotDefined(slot)) {
                 continue;
             }
-            GasStack slotDrawn = this.gasTanks.removeGas(slot, remaining, doTransfer);
+            GasStack slotDrawn = drawn == null
+                ? this.gasTanks.removeGas(slot, remaining, !doTransfer)
+                : this.gasTanks.removeGas(slot, drawn.copy().withAmount(remaining), !doTransfer);
             if (slotDrawn == null || slotDrawn.amount <= 0) {
                 continue;
             }

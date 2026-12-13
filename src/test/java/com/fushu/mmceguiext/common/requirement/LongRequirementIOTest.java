@@ -19,6 +19,8 @@ import java.util.Collections;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertNotSame;
 
 public class LongRequirementIOTest {
@@ -73,12 +75,13 @@ public class LongRequirementIOTest {
             )
         );
 
-        LongRequirementIO.doFluid(
+        long moved = LongRequirementIO.doFluid(
             new FluidStack(water, 1),
             Collections.singletonList(snapshot),
             4_000_000_000L,
             IOType.INPUT
         );
+        assertEquals(4_000_000_000L, moved);
 
         assertEquals(5_000_000_000L, source.firstAmount);
         assertEquals(
@@ -144,9 +147,79 @@ public class LongRequirementIOTest {
         assertEquals(250L, LongRequirementIO.simulateFluid(
             request, Collections.singletonList(snapshot), 250L, IOType.INPUT));
 
-        LongRequirementIO.doFluid(request, Collections.singletonList(snapshot), 250L, IOType.INPUT);
+        assertEquals(250L, LongRequirementIO.doFluid(
+            request,
+            Collections.singletonList(snapshot),
+            250L,
+            IOType.INPUT
+        ));
         assertEquals(150L, LongRequirementIO.simulateFluid(
             request, Collections.singletonList(snapshot), 250L, IOType.INPUT));
+    }
+
+    @Test
+    public void ordinaryIntHandlerCanBeConsumedAcrossSeveralIntSizedChunks() {
+        final Fluid water = testFluid("chunked_water");
+        MultiFluidTank source = new MultiFluidTank(1_500_000_000, 2);
+        source.fill(0, new FluidStack(water, Integer.MAX_VALUE), true);
+        source.fill(1, new FluidStack(water, Integer.MAX_VALUE), true);
+
+        FluidStack request = new FluidStack(water, 1);
+        assertEquals(
+            3_000_000_000L,
+            LongRequirementIO.simulateFluid(
+                request,
+                Collections.<IFluidHandler>singletonList(source),
+                Long.MAX_VALUE,
+                IOType.INPUT
+            )
+        );
+        assertEquals(
+            3_000_000_000L,
+            LongRequirementIO.doFluid(
+                request,
+                Collections.<IFluidHandler>singletonList(source),
+                Long.MAX_VALUE,
+                IOType.INPUT
+            )
+        );
+        assertEquals(
+            0L,
+            LongRequirementIO.simulateFluid(
+                request,
+                Collections.<IFluidHandler>singletonList(source),
+                Long.MAX_VALUE,
+                IOType.INPUT
+            )
+        );
+    }
+
+    @Test
+    public void emptyLongFluidTankKeepsOutputCapacityInSnapshot() {
+        final Fluid water = testFluid("empty_long_output_water");
+        FakeLongOutputFluidHandler source = new FakeLongOutputFluidHandler(water, 5_000_000_000L);
+        MachineComponent.FluidHatch component = new MachineComponent.FluidHatch(IOType.OUTPUT) {
+            @Override
+            public IFluidHandler getContainerProvider() {
+                return source;
+            }
+        };
+        ProcessingComponent<IFluidHandler> processing =
+            new ProcessingComponent<IFluidHandler>(component, source, null);
+        IFluidHandler snapshot = (IFluidHandler) LongRequirementIO.copyFluidComponents(
+            Collections.<ProcessingComponent<?>>singletonList(processing)
+        ).get(0).getProvidedComponent();
+
+        FluidStack request = new FluidStack(water, 1);
+        IFluidTankProperties emptyTank = snapshot.getTankProperties()[0];
+        assertTrue(emptyTank.canFillFluidType(request));
+        assertFalse(emptyTank.canDrainFluidType(request));
+        assertEquals(5_000_000_000L, LongRequirementIO.simulateFluid(
+            request, Collections.singletonList(snapshot), Long.MAX_VALUE, IOType.OUTPUT));
+        assertEquals(5_000_000_000L, LongRequirementIO.doFluid(
+            request, Collections.singletonList(snapshot), Long.MAX_VALUE, IOType.OUTPUT));
+        assertEquals(0L, LongRequirementIO.simulateFluid(
+            request, Collections.singletonList(snapshot), Long.MAX_VALUE, IOType.OUTPUT));
     }
 
     private static Fluid testFluid(String name) {
@@ -327,6 +400,95 @@ public class LongRequirementIOTest {
         @Override
         public FluidStack drain(int maxDrain, boolean doDrain) {
             return null;
+        }
+    }
+
+    private static final class FakeLongOutputFluidHandler implements IFluidHandler, LongFluidIOHandler {
+        private final Fluid fluid;
+        private final long capacity;
+        private long amount;
+
+        private FakeLongOutputFluidHandler(Fluid fluid, long capacity) {
+            this.fluid = fluid;
+            this.capacity = capacity;
+        }
+
+        @Override
+        public IFluidTankProperties[] getTankProperties() {
+            return new IFluidTankProperties[]{
+                new IFluidTankProperties() {
+                    @Nullable
+                    @Override
+                    public FluidStack getContents() {
+                        return null;
+                    }
+
+                    @Override
+                    public int getCapacity() {
+                        return Integer.MAX_VALUE;
+                    }
+
+                    @Override
+                    public boolean canFill() {
+                        return true;
+                    }
+
+                    @Override
+                    public boolean canDrain() {
+                        return false;
+                    }
+
+                    @Override
+                    public boolean canFillFluidType(FluidStack fluidStack) {
+                        return fluidStack != null && fluidStack.getFluid() == FakeLongOutputFluidHandler.this.fluid;
+                    }
+
+                    @Override
+                    public boolean canDrainFluidType(FluidStack fluidStack) {
+                        return false;
+                    }
+                }
+            };
+        }
+
+        @Override
+        public int fill(FluidStack resource, boolean doFill) {
+            return LongRequirementAmounts.downcastAmount(
+                mmceguiext$doFluidIO(resource, resource == null ? 0L : resource.amount, IOType.OUTPUT)
+            );
+        }
+
+        @Nullable
+        @Override
+        public FluidStack drain(FluidStack resource, boolean doDrain) {
+            return null;
+        }
+
+        @Nullable
+        @Override
+        public FluidStack drain(int maxDrain, boolean doDrain) {
+            return null;
+        }
+
+        @Override
+        public long mmceguiext$simulateFluidIO(FluidStack stack, long maxAmount, IOType actionType) {
+            return transfer(stack, maxAmount, actionType, false);
+        }
+
+        @Override
+        public long mmceguiext$doFluidIO(FluidStack stack, long maxAmount, IOType actionType) {
+            return transfer(stack, maxAmount, actionType, true);
+        }
+
+        private long transfer(FluidStack stack, long maxAmount, IOType actionType, boolean mutate) {
+            if (stack == null || stack.getFluid() != this.fluid || actionType != IOType.OUTPUT) {
+                return 0L;
+            }
+            long moved = Math.min(maxAmount, this.capacity - this.amount);
+            if (mutate) {
+                this.amount += moved;
+            }
+            return Math.max(0L, moved);
         }
     }
 }

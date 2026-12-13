@@ -479,7 +479,7 @@ public final class CustomAEMixedOutputBusRegistry {
         public String blockTexture;
         public String blockModel;
         public List<TextureLayerDef> textureLayers = Collections.emptyList();
-        public List<SlotPoint> capacityCardSlots = Collections.emptyList();
+        public List<SlotPoint> capacityCardSlots = new ArrayList<>();
         public long capacityCardFluidIncrement;
         public long capacityCardGasIncrement;
         public GuiDef gui = new GuiDef();
