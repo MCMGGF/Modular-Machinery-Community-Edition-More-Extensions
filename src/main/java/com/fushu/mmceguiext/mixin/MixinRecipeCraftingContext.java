@@ -167,7 +167,7 @@ public abstract class MixinRecipeCraftingContext {
         }
     }
 
-    static boolean mmceguiext$isEmptyResult(final Map<Long, List<ProcessingComponent<?>>> map) {
+    private boolean mmceguiext$isEmptyResult(final Map<Long, List<ProcessingComponent<?>>> map) {
         if (map.isEmpty()) {
             return true;
         }
