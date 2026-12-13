@@ -30,6 +30,7 @@ import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.MathHelper;
 import org.lwjgl.input.Mouse;
 import org.lwjgl.input.Keyboard;
+import org.lwjgl.opengl.GL11;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -61,6 +62,8 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
     private static final int PLAYER_INVENTORY_MASK_COLOR = 0xFF555555;
     private static final double FONT_SCALE = 0.72D;
 
+    // guicontroller_large.png occupies the top-left 176 x 213 of a 256 px atlas.
+    private static final int DEFAULT_TEXTURE_SIZE = 256;
     private static final ResourceLocation DEFAULT_BACKGROUND = new ResourceLocation(
         ModularMachinery.MODID,
         "textures/gui/guicontroller_large.png"
@@ -346,8 +349,7 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
         GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
         MMCEGuiExtConfig.MachineController cfg = MMCEGuiExtConfig.machineController;
         if (isUsingDefaultBackground(cfg)) {
-            this.mc.getTextureManager().bindTexture(DEFAULT_BACKGROUND);
-            Gui.drawModalRectWithCustomSizedTexture(guiLeft, guiTop, 0, 0, BASE_WIDTH, BASE_HEIGHT, BASE_WIDTH, BASE_HEIGHT);
+            drawDefaultControllerBackground();
             if (getHidePlayerInventory(cfg)) {
                 maskPlayerInventoryArea();
             }
@@ -394,8 +396,7 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
             }
         } else {
             if (!hideDefaultBackground) {
-                this.mc.getTextureManager().bindTexture(DEFAULT_BACKGROUND);
-                Gui.drawModalRectWithCustomSizedTexture(guiLeft, guiTop, 0, 0, BASE_WIDTH, BASE_HEIGHT, BASE_WIDTH, BASE_HEIGHT);
+                drawDefaultControllerBackground();
             }
             if (this.renderWidth > BASE_WIDTH || this.renderHeight > BASE_HEIGHT) {
                 drawExtensionFallback();
@@ -1120,6 +1121,12 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
         drawRect(x, y + height - 1, x + width, y + height, color);
         drawRect(x, y, x + 1, y + height, color);
         drawRect(x + width - 1, y, x + width, y + height, color);
+    }
+
+    private void drawDefaultControllerBackground() {
+        this.mc.getTextureManager().bindTexture(DEFAULT_BACKGROUND);
+        Gui.drawModalRectWithCustomSizedTexture(guiLeft, guiTop, 0, 0, BASE_WIDTH, BASE_HEIGHT,
+            DEFAULT_TEXTURE_SIZE, DEFAULT_TEXTURE_SIZE);
     }
 
     private void drawExtensionFallback() {
@@ -2234,6 +2241,9 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
             return;
         }
         final RuntimeGuiState modalState = getTopModalSubGui();
+        // GuiContainer restores item lighting before the overlay is drawn.
+        boolean wasLit = GL11.glIsEnabled(GL11.GL_LIGHTING);
+        GlStateManager.disableLighting();
         if (modalState.modalSubGuiMask) {
             resetModalSubGuiRenderState();
             drawGradientRect(0, 0, this.width, this.height, modalState.modalSubGuiMaskColor, modalState.modalSubGuiMaskColor);
@@ -2260,6 +2270,9 @@ public class GuiMachineControllerResizable extends GuiContainerBase<ContainerCon
         } finally {
             GlStateManager.depthMask(true);
             GlStateManager.enableDepth();
+            if (wasLit) {
+                GlStateManager.enableLighting();
+            }
             resetModalSubGuiRenderState();
         }
     }

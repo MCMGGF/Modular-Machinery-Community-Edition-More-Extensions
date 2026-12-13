@@ -33,6 +33,7 @@ import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.math.MathHelper;
 import org.lwjgl.input.Mouse;
 import org.lwjgl.input.Keyboard;
+import org.lwjgl.opengl.GL11;
 
 import javax.annotation.Nullable;
 import java.awt.Rectangle;
@@ -99,7 +100,7 @@ public class GuiFactoryControllerResizable extends GuiContainerBase<ContainerFac
     private static final int DEFAULT_BUTTON_HEIGHT = 20;
     private static final int DEFAULT_SLIDER_THUMB_SIZE = 8;
 
-    private final GuiScrollbar recipeScrollbar = new GuiScrollbar();
+    private GuiScrollbar recipeScrollbar = new GuiScrollbar();
     private final TileFactoryController factory;
 
     private MachineGuiStyleManager.ControllerStyle styleOverride = MachineGuiStyleManager.ControllerStyle.EMPTY;
@@ -344,6 +345,7 @@ public class GuiFactoryControllerResizable extends GuiContainerBase<ContainerFac
             applyRuntimeState(this.activeSubGui.runtimeState);
             try {
                 super.drawScreen(mouseX, mouseY, partialTicks);
+                drawThreadQueueTooltip(mouseX, mouseY);
             } finally {
                 saveActiveSubGuiRuntimeState();
                 applyRuntimeState(restore);
@@ -352,8 +354,7 @@ public class GuiFactoryControllerResizable extends GuiContainerBase<ContainerFac
         }
         if (!this.guiScaleMode) {
             super.drawScreen(mouseX, mouseY, partialTicks);
-            renderModalSubGui(mouseX, mouseY, partialTicks);
-            drawThreadQueueTooltip(mouseX, mouseY);
+            drawThreadOverlay(mouseX, mouseY, partialTicks);
             return;
         }
         int logicalMouseX = toLogicalMouseX(mouseX);
@@ -369,8 +370,7 @@ public class GuiFactoryControllerResizable extends GuiContainerBase<ContainerFac
         this.deferTooltip = false;
         GlStateManager.popMatrix();
         super.renderHoveredToolTip(mouseX, mouseY);
-        renderModalSubGui(mouseX, mouseY, partialTicks);
-        drawThreadQueueTooltip(mouseX, mouseY);
+        drawThreadOverlay(mouseX, mouseY, partialTicks);
     }
 
     @Override
@@ -548,7 +548,7 @@ public class GuiFactoryControllerResizable extends GuiContainerBase<ContainerFac
             return;
         }
         if (isUsingDefaultBackground(MMCEGuiExtConfig.factoryController)) {
-            if (!isThreadSlotLayout()) {
+            if (usesScrollingThreadQueue()) {
                 recipeScrollbar.wheel(wheel);
             }
             return;
@@ -571,7 +571,7 @@ public class GuiFactoryControllerResizable extends GuiContainerBase<ContainerFac
             return;
         }
 
-        if (!isThreadSlotLayout()) {
+        if (usesScrollingThreadQueue()) {
             recipeScrollbar.wheel(wheel);
         }
     }
@@ -838,15 +838,18 @@ public class GuiFactoryControllerResizable extends GuiContainerBase<ContainerFac
         return GuiRenderUtils.drawString(this.fontRenderer, text, x, y, color, shadow, charSpacing);
     }
 
+    private boolean isThreadQueueHidden() {
+        String mode = this.styleOverride.threadQueueMode;
+        return mode != null && "hidden".equalsIgnoreCase(mode.trim());
+    }
+
+    private boolean usesScrollingThreadQueue() {
+        return !isThreadQueueHidden() && !isThreadSlotLayout();
+    }
+
     private void drawRecipeQueue() {
-        if (this.styleOverride != null) {
-            String queueMode = this.styleOverride.threadQueueMode;
-            if (queueMode != null) {
-                String mode = queueMode.trim().toLowerCase(java.util.Locale.ROOT);
-                if ("hidden".equals(mode)) {
-                    return;
-                }
-            }
+        if (isThreadQueueHidden()) {
+            return;
         }
         if (isThreadSlotLayout()) {
             drawRecipeSlots();
@@ -1456,7 +1459,7 @@ public class GuiFactoryControllerResizable extends GuiContainerBase<ContainerFac
     }
 
     private void drawThreadQueueTooltip(int mouseX, int mouseY) {
-        if (!isThreadTooltipMode() || "hidden".equalsIgnoreCase(this.styleOverride.threadQueueMode)) {
+        if (!isThreadTooltipMode()) {
             return;
         }
         int logicalMouseX = this.guiScaleMode ? toLogicalMouseX(mouseX) : mouseX;
@@ -1492,7 +1495,7 @@ public class GuiFactoryControllerResizable extends GuiContainerBase<ContainerFac
         if (threads.isEmpty()) {
             return;
         }
-        int currentScroll = recipeScrollbar == null ? 0 : recipeScrollbar.getCurrentScroll();
+        int currentScroll = recipeScrollbar.getCurrentScroll();
         int max = Math.min(threads.size(), currentScroll + visibleRows);
         List<String> tooltip = new ArrayList<String>();
         tooltip.add(I18n.format("gui.factory.threads", this.factory.getFactoryRecipeThreadList().size(), this.factory.getMaxThreads()));
@@ -1885,8 +1888,7 @@ public class GuiFactoryControllerResizable extends GuiContainerBase<ContainerFac
     }
 
     private void updateRecipeScrollbar(int displayX, int displayY) {
-        if (isThreadSlotLayout()) {
-            recipeScrollbar.setRange(0, 0, 1);
+        if (!usesScrollingThreadQueue()) {
             return;
         }
         int visibleRows = getVisibleQueueRows();
@@ -2206,7 +2208,7 @@ public class GuiFactoryControllerResizable extends GuiContainerBase<ContainerFac
     }
 
     private boolean isThreadScrollbarVisible() {
-        if (isThreadSlotLayout()) {
+        if (!usesScrollingThreadQueue()) {
             return false;
         }
         MachineGuiStyleManager.ThreadScrollbarStyle scrollbar = getThreadScrollbarStyle();
@@ -2559,6 +2561,7 @@ public class GuiFactoryControllerResizable extends GuiContainerBase<ContainerFac
             this.modalSubGuiMask = Boolean.TRUE.equals(definition.modalMask);
             this.modalSubGuiMaskColor = definition.modalMaskColor == null ? 0x60000000 : definition.modalMaskColor.intValue();
             this.modalSubGuiClampToScreen = definition.clampToScreen == null || definition.clampToScreen.booleanValue();
+            this.recipeScrollbar = new GuiScrollbar();
             this.panelScroll = new HashMap<String, Integer>();
             this.panelMaxScroll = new HashMap<String, Integer>();
             this.draggingPanelId = null;
@@ -2640,11 +2643,15 @@ public class GuiFactoryControllerResizable extends GuiContainerBase<ContainerFac
         return parentState.guiTop + Math.max(0, (parentState.renderHeight - this.renderHeight) / 2);
     }
 
-    private void renderModalSubGui(int mouseX, int mouseY, float partialTicks) {
+    private void drawThreadOverlay(int mouseX, int mouseY, float partialTicks) {
         if (!hasModalSubGui()) {
+            drawThreadQueueTooltip(mouseX, mouseY);
             return;
         }
         GuiRuntimeState restore = captureCurrentRuntimeState();
+        // GuiContainer restores item lighting before the overlay is drawn.
+        boolean wasLit = GL11.glIsEnabled(GL11.GL_LIGHTING);
+        GlStateManager.disableLighting();
         if (this.activeSubGui.runtimeState.modalSubGuiMask) {
             resetModalSubGuiRenderState();
             drawGradientRect(0, 0, this.width, this.height, this.activeSubGui.runtimeState.modalSubGuiMaskColor, this.activeSubGui.runtimeState.modalSubGuiMaskColor);
@@ -2664,9 +2671,13 @@ public class GuiFactoryControllerResizable extends GuiContainerBase<ContainerFac
             } finally {
                 GlStateManager.popMatrix();
             }
+            drawThreadQueueTooltip(mouseX, mouseY);
         } finally {
             GlStateManager.depthMask(true);
             GlStateManager.enableDepth();
+            if (wasLit) {
+                GlStateManager.enableLighting();
+            }
             resetModalSubGuiRenderState();
             saveActiveSubGuiRuntimeState();
             applyRuntimeState(restore);
@@ -2694,7 +2705,7 @@ public class GuiFactoryControllerResizable extends GuiContainerBase<ContainerFac
                 int max = getPanelMaxScroll(panelId);
                 panelScroll.put(panelId, MathHelper.clamp(newScroll, 0, max));
             } else {
-                if (!isThreadSlotLayout()) {
+                if (usesScrollingThreadQueue()) {
                     recipeScrollbar.wheel(wheel);
                 }
             }
@@ -2949,6 +2960,7 @@ public class GuiFactoryControllerResizable extends GuiContainerBase<ContainerFac
         state.styleOverride = this.styleOverride;
         state.customBackgroundTexture = this.customBackgroundTexture;
         state.specialThreadBgColor = this.specialThreadBgColor;
+        state.recipeScrollbar = this.recipeScrollbar;
         state.renderWidth = this.renderWidth;
         state.renderHeight = this.renderHeight;
         state.guiScaleMode = this.guiScaleMode;
@@ -3009,6 +3021,7 @@ public class GuiFactoryControllerResizable extends GuiContainerBase<ContainerFac
         this.styleOverride = state.styleOverride;
         this.customBackgroundTexture = state.customBackgroundTexture;
         this.specialThreadBgColor = state.specialThreadBgColor;
+        this.recipeScrollbar = state.recipeScrollbar;
         this.renderWidth = state.renderWidth;
         this.renderHeight = state.renderHeight;
         this.guiScaleMode = state.guiScaleMode;
@@ -5946,6 +5959,7 @@ public class GuiFactoryControllerResizable extends GuiContainerBase<ContainerFac
         @Nullable
         private ResourceLocation customBackgroundTexture = null;
         private int specialThreadBgColor;
+        private GuiScrollbar recipeScrollbar;
         private int renderWidth;
         private int renderHeight;
         private boolean guiScaleMode;
