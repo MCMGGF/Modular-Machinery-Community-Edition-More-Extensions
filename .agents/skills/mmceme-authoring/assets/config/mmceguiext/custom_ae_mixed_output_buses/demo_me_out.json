@@ -1,0 +1,15 @@
+{
+  "id": "demo_me_out",
+  "displayName": "ME 混合输出总线",
+  "backgroundTextureWidth": 256, "backgroundTextureHeight": 256,
+  "gui": {
+    "width": 176, "height": 194,
+    "components": [
+      {"type": "slot", "role": "item_storage", "index": 0, "x": 8, "y": 26},
+      {"type": "slot", "role": "item_storage", "index": 1, "x": 26, "y": 26},
+      {"type": "tank", "role": "fluid_storage", "index": 0, "x": 44, "y": 26, "width": 16, "height": 68},
+      {"type": "tank", "role": "gas_storage", "index": 0, "x": 62, "y": 26, "width": 16, "height": 68},
+      {"type": "player_inventory", "x": 0, "y": 112}
+    ]
+  }
+}

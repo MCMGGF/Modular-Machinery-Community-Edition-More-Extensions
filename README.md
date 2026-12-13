@@ -23,6 +23,12 @@ Current version / 当前版本: **`1.5.0`** · API level **`1`** · MC `1.12.2` 
 
 ---
 
+## Pack authoring Skill | 整合包编写助手
+
+[mmceme-authoring](.agents/skills/mmceme-authoring/SKILL.md) includes JSON and CraftTweaker examples, a version guide and a read-only Python checker for 1.4.1 through 1.5.0. [Standalone repository](https://github.com/MCMGGF/mmceme-authoring)
+
+本仓库已包含 `mmceme-authoring`。在其他整合包项目中使用时，把独立仓库克隆到项目的 `.agents/skills/mmceme-authoring/`，打开 `SKILL.md`，按目标 JAR 版本选用模板。[1.5.0 文字样式、工厂线程槽、模态窗口与 ME 总线示例](.agents/skills/mmceme-authoring/references/gui-1.5.md)
+
 ## Dependencies | 依赖
 
 Required (hard) / 必需依赖：

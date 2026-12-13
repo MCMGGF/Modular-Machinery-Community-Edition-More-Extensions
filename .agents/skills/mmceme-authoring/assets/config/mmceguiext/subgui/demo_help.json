@@ -1,0 +1,20 @@
+{
+  "registryname": "demo_press",
+  "controller": "machine",
+  "id": "demo_help",
+  "mode": "modal",
+  "x": 66, "y": 44, "guiWidth": 160, "guiHeight": 100,
+  "draggable": true, "dragX": 0, "dragY": 0, "dragWidth": 160, "dragHeight": 16,
+  "backgroundTexture": "minecraft:textures/blocks/concrete_gray.png",
+  "backgroundTextureWidth": 16, "backgroundTextureHeight": 16, "useNineSlice": false,
+  "showBlueprintInfo": false, "showStructureInfo": false, "showStatusInfo": false,
+  "showParallelismInfo": false, "showPerformanceInfo": false,
+  "texts": [
+    {"x": 10, "y": 8, "color": "#FFFFFF", "value": "操作说明"},
+    {"x": 10, "y": 26, "color": "#FFFFFF", "value": "拖动滑块修改设定值"},
+    {"x": 10, "y": 40, "color": "#FFFFFF", "value": "设置页按住 Shift 可加十"}
+  ],
+  "buttons": [
+    {"x": 44, "y": 66, "width": 72, "height": 20, "label": "关闭", "action": "close_subgui"}
+  ]
+}

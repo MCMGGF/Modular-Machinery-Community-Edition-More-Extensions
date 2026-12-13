@@ -1,6 +1,12 @@
 # MMCE 更多扩展（MMCEME）1.5.0 完整教程（可直接进游戏）
 
-本目录提供的是“可直接加载”的示例，不是伪代码。
+[整合包编写 Skill](../.agents/skills/mmceme-authoring/SKILL.md) 提供分版本模板和 JSON 检查脚本。[1.5.0 界面示例](../.agents/skills/mmceme-authoring/references/gui-1.5.md) 演示嵌套文字样式、工厂线程槽、模态窗口及 ME 总线外链样式。
+
+在模组仓库根目录运行以下命令可检查自带示例。检查自己的整合包时，把 `assets` 对应的路径替换为实例的 `config` 或具体的 JSON 文件，并按实际版本指定 `--target`。
+
+```sh
+python -X utf8 .agents/skills/mmceme-authoring/scripts/check.py .agents/skills/mmceme-authoring/assets --target 1.5.0 --zs .agents/skills/mmceme-authoring/assets/scripts/demo_press.zs
+```
 
 MMCE 更多扩展（MMCEME）目前包含五大功能，本教程按部分组织：
 
