@@ -410,7 +410,10 @@ public final class GuiRenderUtils {
         if (text == null) {
             return new ArrayList<String>();
         }
-        if (!Float.isFinite(charSpacing) || charSpacing == 0.0F) {
+        if (!Float.isFinite(charSpacing)) {
+            charSpacing = 0.0F;
+        }
+        if (charSpacing == 0.0F && !hasOversizedGlyph(fontRenderer, text, width)) {
             return fontRenderer.listFormattedStringToWidth(text, width);
         }
 
@@ -420,6 +423,17 @@ public final class GuiRenderUtils {
             wrapParagraph(fontRenderer, paragraph, Math.max(1, width), charSpacing, out);
         }
         return out;
+    }
+
+    // Vanilla may emit an empty first line or retry the same glyph indefinitely.
+    // Reserve one extra pixel for bold and let wrapParagraph place oversized glyphs singly.
+    private static boolean hasOversizedGlyph(FontRenderer font, String text, int width) {
+        for (int i = 0; i < text.length(); i++) {
+            if (font.getCharWidth(text.charAt(i)) + 1 > width) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void wrapParagraph(
