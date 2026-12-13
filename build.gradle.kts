@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "com.fushu.mmce"
-version = "1.4.2-beta.1"
+version = "1.4.2"
 
 base {
     archivesName.set("Modular-Machinery-Community-Edition-More-Extensions")
@@ -136,6 +136,7 @@ dependencies {
     testCompileOnly(deobfCurseDependency("curse.maven:Mekanism-268560:2835175"))
     testRuntimeOnly(deobfCurseDependency("curse.maven:Mekanism-268560:2835175"))
     compileOnly(deobfCurseDependency("curse.maven:mekanism-energistics-1027681:5408319"))
+    testImplementation(deobfCurseDependency("curse.maven:mekanism-energistics-1027681:5408319"))
     compileOnly(deobfCurseDependency("curse.maven:had-enough-items-557549:4810661"))
     val localGregTech = if (curseMavenMirrorPath.isNullOrBlank()) {
         fileTree("${System.getProperty("user.home")}/.gradle/caches/modules-2/files-2.1/curse.maven/gregtech-ce-unofficial-557242/5322654") {

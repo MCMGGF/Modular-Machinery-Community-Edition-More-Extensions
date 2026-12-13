@@ -20,10 +20,12 @@ import javax.annotation.Nonnull;
 import java.awt.Point;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @Optional.Interface(modid = "mekanism", iface = "github.kasuminova.mmce.common.util.IExtendedGasHandler")
 public class RequirementLongGas extends RequirementGas {
     private final long requiredAmount;
+    private final AtomicBoolean partialTransferLogged = new AtomicBoolean(false);
 
     public RequirementLongGas(IOType actionType, Gas gas, long requiredAmount) {
         super(actionType, new GasStack(gas, LongRequirementAmounts.downcastAmount(requiredAmount)));
@@ -132,18 +134,35 @@ public class RequirementLongGas extends RequirementGas {
         if (maxMultiplier <= 0) {
             return 0;
         }
-        long required = LongRequirementAmounts.applyModifiers(context, this, this.requiredAmount);
+        final long required;
+        try {
+            required = LongRequirementAmounts.applyModifiers(context, this, this.requiredAmount);
+        } catch (IllegalStateException precisionFailure) {
+            return 0;
+        }
         if (required <= 0L) {
             return maxMultiplier;
         }
-        long maxRequired = LongRequirementAmounts.saturatedMultiply(required, maxMultiplier);
         List<IExtendedGasHandler> handlers = HybridFluidUtils.castGasHandlerComponents(components);
-        long available = LongGasRequirementIO.simulateGas(this.required, handlers, maxRequired, this.actionType);
-        long completedAmount = LongRequirementAmounts.completeAmount(available, required, maxMultiplier);
-        if (completedAmount <= 0L) {
+        long available = LongGasRequirementIO.simulateGas(this.required, handlers, Long.MAX_VALUE, this.actionType);
+        int completed = (int) Math.min((long) maxMultiplier, available / required);
+        if (completed <= 0) {
             return 0;
         }
-        LongGasRequirementIO.doGas(this.required, handlers, completedAmount, this.actionType);
+        long completedAmount = LongRequirementAmounts.completeAmount(available, required, completed);
+        long moved = LongGasRequirementIO.doGas(this.required, handlers, completedAmount, this.actionType);
+        if (moved != completedAmount) {
+            if (this.partialTransferLogged.compareAndSet(false, true)) {
+                com.fushu.mmceguiext.MMCEGuiExt.logger().error(
+                    "Long gas requirement execution moved {} of {} for {}. "
+                        + "The recipe will not be credited for an incomplete transfer.",
+                    moved,
+                    completedAmount,
+                    this.required.getGas().getName()
+                );
+            }
+            return 0;
+        }
         return (int) (completedAmount / required);
     }
 

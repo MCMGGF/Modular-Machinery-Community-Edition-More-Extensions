@@ -44,11 +44,12 @@ public final class LongGasRequirementIO {
     }
 
     @Optional.Method(modid = "mekanism")
-    public static void doGas(GasStack stack, List<IExtendedGasHandler> handlers, long maxAmount, IOType actionType) {
+    public static long doGas(GasStack stack, List<IExtendedGasHandler> handlers, long maxAmount, IOType actionType) {
         if (stack == null || handlers == null || maxAmount <= 0L) {
-            return;
+            return 0L;
         }
         long remaining = maxAmount;
+        long movedTotal = 0L;
         for (IExtendedGasHandler handler : handlers) {
             if (handler == null || remaining <= 0L) {
                 continue;
@@ -59,8 +60,11 @@ public final class LongGasRequirementIO {
             } else {
                 moved = doGasFallback(stack, handler, remaining, actionType);
             }
-            remaining -= clampMoved(moved, remaining);
+            long movedThisHandler = clampMoved(moved, remaining);
+            movedTotal += movedThisHandler;
+            remaining -= movedThisHandler;
         }
+        return movedTotal;
     }
 
     public static boolean hasLongGasHandler(List<ProcessingComponent<?>> components) {
@@ -110,7 +114,39 @@ public final class LongGasRequirementIO {
 
     @Optional.Method(modid = "mekanism")
     private static long simulateGasFallback(GasStack stack, IExtendedGasHandler handler, long maxAmount, IOType actionType) {
-        return gasFallback(stack, handler, maxAmount, actionType, false);
+        if (stack == null || handler == null || maxAmount <= 0L) {
+            return 0L;
+        }
+        GasTankInfo[] infos = handler.getTankInfo();
+        if (infos == null) {
+            return 0L;
+        }
+        long total = 0L;
+        for (GasTankInfo info : infos) {
+            if (info == null || total >= maxAmount) {
+                continue;
+            }
+            long remaining = maxAmount - total;
+            GasStack contents = info.getGas();
+            if (actionType == IOType.INPUT) {
+                if (contents == null || !contents.isGasEqual(stack) || !handler.canDrawGas(null, stack.getGas())) {
+                    continue;
+                }
+                total = LongRequirementAmounts.saturatedAdd(
+                    total,
+                    Math.min(remaining, Math.max(0L, info.getStored()))
+                );
+            } else {
+                if (!handler.canReceiveGas(null, stack.getGas())
+                    || (contents != null && !contents.isGasEqual(stack))) {
+                    continue;
+                }
+                long stored = Math.max(0L, info.getStored());
+                long free = Math.max(0L, (long) info.getMaxGas() - stored);
+                total = LongRequirementAmounts.saturatedAdd(total, Math.min(remaining, free));
+            }
+        }
+        return Math.min(maxAmount, total);
     }
 
     @Optional.Method(modid = "mekanism")
@@ -140,7 +176,7 @@ public final class LongGasRequirementIO {
                 break;
             }
             moved += step;
-            if (!doTransfer || step < copy.amount) {
+            if (!doTransfer) {
                 break;
             }
         }
@@ -365,6 +401,9 @@ public final class LongGasRequirementIO {
                 GasStack contents = info.getGas();
                 if (contents != null && contents.amount > 0) {
                     getOrCreateState(contents);
+                } else {
+                    // Preserve empty tank capacity for output requirement simulation.
+                    this.states.add(new GasState(null, 0L, Math.max(0L, info.getMaxGas())));
                 }
             }
         }
@@ -478,7 +517,25 @@ public final class LongGasRequirementIO {
         @Optional.Method(modid = "mekanism")
         private GasState getOrCreateState(GasStack stack) {
             for (GasState state : this.states) {
-                if (state.prototype.isGasEqual(stack)) {
+                if (state.prototype != null && state.prototype.isGasEqual(stack)) {
+                    return state;
+                }
+            }
+            for (GasState state : this.states) {
+                if (state.prototype == null && state.amount <= 0L) {
+                    state.prototype = stack.copy();
+                    state.prototype.amount = 1;
+                    long amount = clampMoved(
+                        this.source.mmceguiext$simulateGasIO(state.prototype, Long.MAX_VALUE, IOType.INPUT),
+                        Long.MAX_VALUE
+                    );
+                    long outputLimit = Long.MAX_VALUE - amount;
+                    long free = clampMoved(
+                        this.source.mmceguiext$simulateGasIO(state.prototype, outputLimit, IOType.OUTPUT),
+                        outputLimit
+                    );
+                    state.amount = amount;
+                    state.capacity = LongRequirementAmounts.saturatedAdd(amount, free);
                     return state;
                 }
             }
@@ -503,9 +560,9 @@ public final class LongGasRequirementIO {
         }
 
         private static final class GasState {
-            private final GasStack prototype;
+            private GasStack prototype;
             private long amount;
-            private final long capacity;
+            private long capacity;
 
             private GasState(GasStack prototype, long amount, long capacity) {
                 this.prototype = prototype;

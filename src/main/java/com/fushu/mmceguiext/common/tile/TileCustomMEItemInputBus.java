@@ -301,6 +301,7 @@ public class TileCustomMEItemInputBus extends MEItemInputBus {
                 if (!ItemUtils.matchStacks(cfgStack, invStack)) {
                     ItemStack left = invStack.isEmpty() ? ItemStack.EMPTY : insertStackToAE(inv, invStack);
                     if (left.isEmpty()) {
+                        getInternalInventory().setStackInSlot(slot, ItemStack.EMPTY);
                         ItemStack stack = extractStackFromAE(inv, cfgStack);
                         getInternalInventory().setStackInSlot(slot, stack);
                         if (!stack.isEmpty()) {

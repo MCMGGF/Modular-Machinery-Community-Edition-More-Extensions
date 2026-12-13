@@ -8,7 +8,6 @@ import com.fushu.mmceguiext.MMCEGuiExt;
 import com.fushu.mmceguiext.common.network.PktCustomAEMixedSlotUpdate;
 import com.fushu.mmceguiext.common.registry.CustomAEMixedInputBusRegistry;
 import com.fushu.mmceguiext.common.tile.TileCustomAEMixedInputBus;
-import github.kasuminova.mmce.common.util.AEFluidInventoryUpgradeable;
 import mekanism.api.gas.GasStack;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -225,8 +224,8 @@ public class GuiCustomAEMixedInputBus extends AEBaseGui {
         if (fluid == null || fluid.getFluidStack() == null || fluid.getStackSize() <= 0) {
             return;
         }
-        int capacity = Math.max(1, ((AEFluidInventoryUpgradeable) this.owner.getFluidTanks()).getCapacity());
-        int filled = MathHelper.ceil((float) fluid.getStackSize() / (float) capacity * rect.height);
+        long capacity = this.owner.getFluidCapacityLong();
+        int filled = MathHelper.ceil(Math.min(1.0D, (double) fluid.getStackSize() / capacity) * rect.height);
         ResourceLocation still = fluid.getFluidStack().getFluid().getStill(fluid.getFluidStack());
         TextureAtlasSprite sprite = this.mc.getTextureMapBlocks().getTextureExtry(still.toString());
         if (sprite == null) {
@@ -298,8 +297,8 @@ public class GuiCustomAEMixedInputBus extends AEBaseGui {
         if (gas == null || gas.amount <= 0) {
             return;
         }
-        int capacity = Math.max(1, this.owner.getGasTanks().getTanks()[slot].getMaxGas());
-        int filled = MathHelper.ceil((float) gas.amount / (float) capacity * rect.height);
+        long capacity = this.owner.getLongGasTanks().getCapacity();
+        int filled = MathHelper.ceil(Math.min(1.0D, (double) this.owner.getLongGasTanks().getAmount(slot) / capacity) * rect.height);
         TextureAtlasSprite sprite = gas.getGas().getSprite();
         if (sprite == null) {
             sprite = this.mc.getTextureMapBlocks().getMissingSprite();

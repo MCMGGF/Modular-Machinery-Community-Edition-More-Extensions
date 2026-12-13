@@ -96,8 +96,8 @@ public class GuiCustomAEMixedOutputBus extends AEBaseGui {
             if (fluid == null || fluid.getFluidStack() == null || fluid.getStackSize() <= 0) {
                 continue;
             }
-            int capacity = Math.max(1, this.owner.getFluidTanks().getCapacity());
-            int filled = MathHelper.ceil((float) fluid.getStackSize() / (float) capacity * fluidStorage.height);
+            long capacity = this.owner.getFluidCapacityLong();
+            int filled = MathHelper.ceil(Math.min(1.0D, (double) fluid.getStackSize() / capacity) * fluidStorage.height);
             ResourceLocation still = fluid.getFluidStack().getFluid().getStill(fluid.getFluidStack());
             TextureAtlasSprite sprite = this.mc.getTextureMapBlocks().getTextureExtry(still.toString());
             if (sprite == null) {
@@ -154,8 +154,8 @@ public class GuiCustomAEMixedOutputBus extends AEBaseGui {
             if (gas == null || gas.amount <= 0) {
                 continue;
             }
-            int capacity = Math.max(1, this.owner.getGasTanks().getTanks()[slot].getMaxGas());
-            int filled = MathHelper.ceil((float) gas.amount / (float) capacity * gasStorage.height);
+            long capacity = this.owner.getLongGasTanks().getCapacity();
+            int filled = MathHelper.ceil(Math.min(1.0D, (double) this.owner.getLongGasTanks().getAmount(slot) / capacity) * gasStorage.height);
             TextureAtlasSprite sprite = gas.getGas().getSprite();
             if (sprite == null) {
                 sprite = this.mc.getTextureMapBlocks().getMissingSprite();
