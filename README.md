@@ -19,7 +19,7 @@ It started as a controller-GUI editor, but now bundles the following extension a
 5. **Additional static parallel-controller tiers (experimental opt-in)** — register configurable `mmceme_0`, `mmceme_1`, ... tiers while reusing MMCE's native controller behavior.
    **额外静态并行控制器等级（实验性，需要手动开启）** — 注册可配置的 `mmceme_0`、`mmceme_1`……等级，并复用 MMCE 原生控制器行为。
 
-Current version / 当前版本: **`1.4.2`** · API level **`1`** · MC `1.12.2` · author / 作者: WuXiaoYa
+Current version / 当前版本: **`1.5.0`** · API level **`1`** · MC `1.12.2` · author / 作者: WuXiaoYa
 
 ---
 
@@ -54,7 +54,7 @@ From the repo root / 在仓库根目录执行：
 
 Output / 产物：
 
-- `build/libs/Modular-Machinery-Community-Edition-More-Extensions-1.4.2.jar`
+- `build/libs/Modular-Machinery-Community-Edition-More-Extensions-1.5.0.jar`
 
 GitHub Actions also builds every push to `main` and every pull request. Open the latest **Build** workflow run on GitHub and download the `Modular-Machinery-Community-Edition-More-Extensions-<commit-sha>` artifact to let testers build without using the local machine.
 GitHub Actions 也会在每次推送到 `main` 和 PR 时构建。让测试者打开 GitHub 最新的 **Build** workflow 运行，下载 `Modular-Machinery-Community-Edition-More-Extensions-<commit-sha>` artifact 即可，不需要本机编译。

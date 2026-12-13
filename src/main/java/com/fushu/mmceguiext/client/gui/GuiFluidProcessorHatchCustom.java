@@ -2,6 +2,7 @@ package com.fushu.mmceguiext.client.gui;
 
 import com.fushu.mmceguiext.MMCEGuiExtConfig;
 import com.fushu.mmceguiext.client.config.GlobalGuiStyleManager;
+import com.fushu.mmceguiext.client.config.TextAppearanceStyle;
 import com.fushu.mmceguiext.common.container.ContainerFluidProcessorHatchCustom;
 import com.fushu.mmceguiext.common.registry.CustomHatchRegistry;
 import com.fushu.mmceguiext.common.util.EnergyAccessHelper;
@@ -123,6 +124,11 @@ public class GuiFluidProcessorHatchCustom extends GuiContainer {
             }
             if ("slot".equalsIgnoreCase(component.type) && component.itemOverlay != null && component.itemOverlay.booleanValue()) {
                 priorities.add(Integer.valueOf(component.priority));
+            }
+        }
+        for (GlobalGuiStyleManager.TextDef text : this.styleFile.texts) {
+            if (text != null) {
+                priorities.add(Integer.valueOf(text.priority == null ? 0 : text.priority.intValue()));
             }
         }
         for (GlobalTextureLayerConfig.LayerDef layer : this.textureLayers) {
@@ -248,9 +254,6 @@ public class GuiFluidProcessorHatchCustom extends GuiContainer {
     private void drawConfiguredTexts(@Nullable Integer priorityFilter) {
         FluidStack fluid = getFluid();
         GasStack gas = getGas();
-        boolean useGas = shouldUseGas(null, fluid, gas);
-        long amount = useGas ? getGasAmount() : getFluidAmount();
-        long capacity = getTankCapacity(null, useGas, false);
         for (CustomHatchRegistry.ComponentDef component : this.components) {
             if (component == null || component.value == null || !("text".equalsIgnoreCase(component.type))) {
                 continue;
@@ -266,31 +269,42 @@ public class GuiFluidProcessorHatchCustom extends GuiContainer {
             if (value == null || value.isEmpty()) {
                 continue;
             }
-            int color = GuiRenderUtils.parseColorARGBOrDefault(component.color, 0xFFFFFF);
-            float scale = component.scale == null ? 1.0F : component.scale.floatValue();
-            float charSpacing = GuiRenderUtils.resolveCharSpacing(component.charSpacing, resolveDefaultCharSpacing());
-            int alignedX = GuiRenderUtils.resolveAlignedTextX(
-                componentGuiX(component),
-                Math.round(GuiRenderUtils.getStringWidth(this.fontRenderer, value, charSpacing) * scale),
-                component.align
-            );
-            if (scale != 1.0F) {
-                GlStateManager.pushMatrix();
-                GlStateManager.scale(scale, scale, 1.0F);
-                GuiRenderUtils.drawString(
-                    this.fontRenderer,
-                    value,
-                    Math.round(alignedX / scale),
-                    Math.round(componentGuiY(component) / scale),
-                    color,
-                    true,
-                    charSpacing
-                );
-                GlStateManager.popMatrix();
-            } else {
-                GuiRenderUtils.drawString(this.fontRenderer, value, alignedX, componentGuiY(component), color, true, charSpacing);
-            }
+            GuiRenderUtils.drawTextWithStyle(this.fontRenderer, value, componentGuiX(component), componentGuiY(component),
+                resolveComponentTextStyle(component), 0xFFFFFF, true, resolveDefaultCharSpacing());
         }
+        drawConfiguredStyleTexts(priorityFilter, fluid, gas);
+    }
+
+    private void drawConfiguredStyleTexts(
+        @Nullable Integer priorityFilter,
+        @Nullable FluidStack fluid,
+        @Nullable GasStack gas
+    ) {
+        boolean useGas = shouldUseGas(null, fluid, gas);
+        long amount = useGas ? getGasAmount() : getFluidAmount();
+        long capacity = getTankCapacity(null, useGas, false);
+        for (GlobalGuiStyleManager.TextDef text : this.styleFile.texts) {
+            if (text == null || text.value == null || text.value.trim().isEmpty()) {
+                continue;
+            }
+            int priority = text.priority == null ? 0 : text.priority.intValue();
+            if (priorityFilter != null && priority != priorityFilter.intValue()) {
+                continue;
+            }
+            String value = resolveTextValue(text.value, fluid, gas, useGas, false, amount, capacity);
+            if (value == null || value.isEmpty()) {
+                continue;
+            }
+            GuiRenderUtils.drawTextWithStyle(this.fontRenderer, value, text.x, text.y, text.textStyle,
+                0xFFFFFF, true, resolveDefaultCharSpacing());
+        }
+    }
+
+    @Nullable
+    private TextAppearanceStyle resolveComponentTextStyle(CustomHatchRegistry.ComponentDef component) {
+        return TextAppearanceStyle.overlay(this.styleFile.textStyle, TextAppearanceStyle.fromFlatAndNested(
+            component.scale, component.color == null ? null : GuiRenderUtils.parseColorARGBOrDefault(component.color, 0xFFFFFF),
+            null, component.align, component.charSpacing, null));
     }
 
     private float resolveDefaultCharSpacing() {

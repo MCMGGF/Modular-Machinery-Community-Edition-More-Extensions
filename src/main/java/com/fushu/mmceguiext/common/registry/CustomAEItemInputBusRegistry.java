@@ -113,6 +113,7 @@ public final class CustomAEItemInputBusRegistry {
             Def def = new Def();
             def.id = getString(root, "id");
             def.displayName = getString(root, "displayName");
+            def.styleFile = getFirstString(root, "styleFile", "guiStyleFile", "gui_style_file");
             def.guiBackgroundTexture = getString(root, "guiBackgroundTexture");
             def.configSlots = parseSlotPoints(getArray(root, "configSlots"));
             def.storageSlots = parseSlotPoints(getArray(root, "storageSlots"));
@@ -280,9 +281,24 @@ public final class CustomAEItemInputBusRegistry {
         return id.trim().toLowerCase(Locale.ROOT);
     }
 
+    @Nullable
+    private static String getFirstString(JsonObject obj, String... keys) {
+        if (obj == null || keys == null) {
+            return null;
+        }
+        for (String key : keys) {
+            String value = getString(obj, key);
+            if (value != null) {
+                return value;
+            }
+        }
+        return null;
+    }
+
     public static class Def {
         public String id;
         public String displayName;
+        public String styleFile;
         public String guiBackgroundTexture;
         public List<SlotPoint> configSlots = Collections.emptyList();
         public List<SlotPoint> storageSlots = Collections.emptyList();

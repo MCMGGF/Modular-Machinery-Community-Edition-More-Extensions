@@ -1,20 +1,26 @@
-﻿{
+{
+  "registryname": "demo_press",
   "mmce_gui_ext": {
     "machineController": {
+      "guiWidth": 248,
+      "guiHeight": 180,
       "texts": [
         {
           "id": "simple_text",
           "x": 10,
           "y": 10,
-          "text": "Simple default text"
+          "value": "Simple default text"
         },
         {
           "id": "styled_text",
           "x": 10,
           "y": 25,
-          "text": "Scaled text with textStyle",
+          "value": "Scaled text with textStyle",
           "textStyle": {
-            "scale": 1.5,
+            "scale": 1.2,
+            "wrap": true,
+            "maxWidth": 222,
+            "lineSpacing": 1,
             "color": 65280,
             "shadow": true
           }
@@ -23,7 +29,7 @@
           "id": "flat_compat_text",
           "x": 10,
           "y": 50,
-          "text": "Old flat color/scale",
+          "value": "Old flat color/scale",
           "scale": 0.8,
           "color": 16777215
         }
@@ -33,11 +39,11 @@
           "id": "styled_button",
           "x": 10,
           "y": 70,
-          "width": 80,
+          "width": 100,
           "height": 20,
           "label": "Styled Button",
           "action": "event",
-          "targetEvent": "test_event",
+          "buttonId": "test_event",
           "textStyle": {
             "scale": 1.2,
             "color": 16711680,
@@ -48,8 +54,10 @@
       "sliders": [
         {
           "id": "styled_slider",
-          "x": 120,
-          "y": 10,
+          "x": 150,
+          "y": 72,
+          "label": "Rate",
+          "labelTextStyle": {"scale": 0.9, "shadow": true},
           "width": 80,
           "height": 12,
           "key": "test_slider",
@@ -67,10 +75,12 @@
         {
           "id": "styled_editor",
           "x": 10,
-          "y": 100,
+          "y": 112,
           "inputWidth": 80,
           "virtualKey": "test_key",
           "title": "Styled Editor",
+          "inputTextStyle": {"scale": 0.9, "color": "#F1F5F9", "shadow": false},
+          "controlTextStyle": {"color": "#C0EEFF"},
           "titleTextStyle": {
             "scale": 1.1,
             "color": 16776960,

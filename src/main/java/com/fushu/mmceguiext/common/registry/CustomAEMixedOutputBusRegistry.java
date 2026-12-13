@@ -117,6 +117,7 @@ public final class CustomAEMixedOutputBusRegistry {
             Def def = new Def();
             def.id = getString(root, "id");
             def.displayName = getString(root, "displayName");
+            def.styleFile = getFirstString(root, "styleFile", "guiStyleFile", "gui_style_file");
             def.guiBackgroundTexture = getString(root, "guiBackgroundTexture");
             def.guiWidth = clamp(getInt(root, "guiWidth", 176), 1, 4096);
             def.guiHeight = clamp(getInt(root, "guiHeight", 235), 1, 4096);
@@ -468,9 +469,24 @@ public final class CustomAEMixedOutputBusRegistry {
         return id.trim().toLowerCase(Locale.ROOT);
     }
 
+    @Nullable
+    private static String getFirstString(JsonObject obj, String... keys) {
+        if (obj == null || keys == null) {
+            return null;
+        }
+        for (String key : keys) {
+            String value = getString(obj, key);
+            if (value != null) {
+                return value;
+            }
+        }
+        return null;
+    }
+
     public static class Def {
         public String id;
         public String displayName;
+        public String styleFile;
         public String guiBackgroundTexture;
         public int guiWidth = 176;
         public int guiHeight = 235;

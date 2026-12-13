@@ -11,7 +11,6 @@ import appeng.container.slot.SlotFake;
 import github.kasuminova.mmce.client.gui.GuiMEItemInputBus;
 import github.kasuminova.mmce.common.tile.MEItemInputBus;
 import hellfirepvp.modularmachinery.ModularMachinery;
-import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.Slot;
@@ -24,8 +23,7 @@ public class GuiMEItemInputBusCustom extends GuiMEItemInputBus {
     private static final ResourceLocation DEFAULT_TEXTURE =
         new ResourceLocation(ModularMachinery.MODID, "textures/gui/meiteminputbus.png");
 
-    @Nullable
-    private final ResourceLocation customBackgroundTexture;
+    private final AEBusGuiStyle busStyle;
     @Nullable
     private final CustomAEItemInputBusRegistry.Def definition;
 
@@ -33,7 +31,9 @@ public class GuiMEItemInputBusCustom extends GuiMEItemInputBus {
         super(te, player);
         this.inventorySlots = new ContainerCustomMEItemInputBus(te, player);
         this.definition = te instanceof TileCustomMEItemInputBus ? ((TileCustomMEItemInputBus) te).getDefinition() : null;
-        this.customBackgroundTexture = resolveTexture();
+        ResourceLocation texture = resolveTexture();
+        this.busStyle = new AEBusGuiStyle(definition == null ? null : definition.styleFile,
+            java.util.Collections.emptyList(), texture == null ? DEFAULT_TEXTURE : texture);
     }
 
     @Override
@@ -52,9 +52,7 @@ public class GuiMEItemInputBusCustom extends GuiMEItemInputBus {
 
     @Override
     public void drawBG(int offsetX, int offsetY, int mouseX, int mouseY) {
-        GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
-        this.mc.getTextureManager().bindTexture(this.customBackgroundTexture == null ? DEFAULT_TEXTURE : this.customBackgroundTexture);
-        this.drawTexturedModalRect(offsetX, offsetY, 0, 0, this.xSize, this.ySize);
+        busStyle.drawBackground(offsetX, offsetY, this.xSize, this.ySize, 256, 256);
     }
 
     @Override
@@ -62,10 +60,10 @@ public class GuiMEItemInputBusCustom extends GuiMEItemInputBus {
         String title = this.definition != null && this.definition.displayName != null && !this.definition.displayName.trim().isEmpty()
             ? this.definition.displayName
             : I18n.format("gui.meiteminputbus.title");
-        GuiRenderUtils.drawString(this.fontRenderer, title, 8, 8, 0x404040, false, 0.0F);
-        GuiRenderUtils.drawString(this.fontRenderer, appeng.core.localization.GuiText.Config.getLocal(), 8, 6 + 11 + 7, 0x404040, false, 0.0F);
-        GuiRenderUtils.drawString(this.fontRenderer, appeng.core.localization.GuiText.StoredItems.getLocal(), 97, 6 + 11 + 7, 0x404040, false, 0.0F);
-        GuiRenderUtils.drawString(this.fontRenderer, appeng.core.localization.GuiText.inventory.getLocal(), 8, this.ySize - 93, 0x404040, false, 0.0F);
+        busStyle.drawLabel(this.fontRenderer, appeng.core.localization.GuiText.Config.getLocal(), 8, 24);
+        busStyle.drawLabel(this.fontRenderer, appeng.core.localization.GuiText.StoredItems.getLocal(), 97, 24);
+        busStyle.drawLabel(this.fontRenderer, appeng.core.localization.GuiText.inventory.getLocal(), 8, this.ySize - 93);
+        busStyle.drawForeground(this.fontRenderer, title, 8, 8);
     }
 
     @Nullable

@@ -44,6 +44,11 @@ public final class TextAppearanceStyle {
         return copy;
     }
 
+    @Nullable
+    public static TextAppearanceStyle overlay(@Nullable TextAppearanceStyle base, @Nullable TextAppearanceStyle override) {
+        return base == null ? copyOf(override) : copyOf(base).mergeFrom(override);
+    }
+
     /**
      * Merge explicit values from overlay into this instance. Returns this for chaining.
      */

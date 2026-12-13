@@ -437,6 +437,10 @@ public final class MachineGuiStyleManager {
         @Nullable
         public Integer threadRowHeight;
         @Nullable
+        public String threadLayout;
+        @Nullable
+        public List<ThreadSlotStyle> threadSlots;
+        @Nullable
         public Boolean disableRightExtension;
         @Nullable
         public Boolean enableSmartInterfaceEditor;
@@ -525,6 +529,8 @@ public final class MachineGuiStyleManager {
                    && threadVisibleRows == null
                    && threadRowWidth == null
                    && threadRowHeight == null
+                   && (threadLayout == null || threadLayout.trim().isEmpty())
+                   && (threadSlots == null || threadSlots.isEmpty())
                    && disableRightExtension == null
                    && enableSmartInterfaceEditor == null
                    && smartInterfaceEditorX == null
@@ -587,6 +593,8 @@ public final class MachineGuiStyleManager {
             copy.threadVisibleRows = source.threadVisibleRows;
             copy.threadRowWidth = source.threadRowWidth;
             copy.threadRowHeight = source.threadRowHeight;
+            copy.threadLayout = source.threadLayout;
+            copy.threadSlots = source.threadSlots == null ? null : copyThreadSlotList(source.threadSlots);
             copy.disableRightExtension = source.disableRightExtension;
             copy.enableSmartInterfaceEditor = source.enableSmartInterfaceEditor;
             copy.smartInterfaceEditorX = source.smartInterfaceEditorX;
@@ -649,6 +657,8 @@ public final class MachineGuiStyleManager {
             if (overlay.threadVisibleRows != null) this.threadVisibleRows = overlay.threadVisibleRows;
             if (overlay.threadRowWidth != null) this.threadRowWidth = overlay.threadRowWidth;
             if (overlay.threadRowHeight != null) this.threadRowHeight = overlay.threadRowHeight;
+            if (overlay.threadLayout != null) this.threadLayout = overlay.threadLayout;
+            this.threadSlots = appendThreadSlotList(this.threadSlots, overlay.threadSlots);
             if (overlay.disableRightExtension != null) this.disableRightExtension = overlay.disableRightExtension;
             if (overlay.enableSmartInterfaceEditor != null) this.enableSmartInterfaceEditor = overlay.enableSmartInterfaceEditor;
             if (overlay.smartInterfaceEditorX != null) this.smartInterfaceEditorX = overlay.smartInterfaceEditorX;
@@ -691,6 +701,30 @@ public final class MachineGuiStyleManager {
             }
             List<T> out = base == null ? new ArrayList<T>() : new ArrayList<T>(base);
             out.addAll(overlay);
+            return out;
+        }
+
+        @Nullable
+        private static List<ThreadSlotStyle> copyThreadSlotList(@Nullable List<ThreadSlotStyle> source) {
+            if (source == null || source.isEmpty()) {
+                return source;
+            }
+            List<ThreadSlotStyle> copy = new ArrayList<ThreadSlotStyle>(source.size());
+            for (ThreadSlotStyle slot : source) {
+                copy.add(ThreadSlotStyle.copyOf(slot));
+            }
+            return copy;
+        }
+
+        @Nullable
+        private static List<ThreadSlotStyle> appendThreadSlotList(@Nullable List<ThreadSlotStyle> base, @Nullable List<ThreadSlotStyle> overlay) {
+            if (overlay == null || overlay.isEmpty()) {
+                return base;
+            }
+            List<ThreadSlotStyle> out = base == null ? new ArrayList<ThreadSlotStyle>() : copyThreadSlotList(base);
+            for (ThreadSlotStyle slot : overlay) {
+                out.add(ThreadSlotStyle.copyOf(slot));
+            }
             return out;
         }
 
@@ -1018,6 +1052,83 @@ public final class MachineGuiStyleManager {
             copy.mainStart = source.mainStart;
             copy.hotbarStart = source.hotbarStart;
             copy.enabled = source.enabled;
+            return copy;
+        }
+    }
+
+    @Nullable
+    public static String normalizeThreadLayout(@Nullable String raw) {
+        String text = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
+        if (text.isEmpty()) {
+            return null;
+        }
+        if ("slots".equals(text) || "slot".equals(text) || "custom".equals(text)) {
+            return "slots";
+        }
+        if ("queue".equals(text) || "list".equals(text) || "legacy".equals(text)) {
+            return "queue";
+        }
+        return null;
+    }
+
+    public static String normalizeThreadSlotMatch(@Nullable String raw) {
+        String text = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
+        if (text.isEmpty()) {
+            return "auto";
+        }
+        if ("auto".equals(text) || "next".equals(text)) {
+            return "auto";
+        }
+        if ("index".equals(text) || "full_index".equals(text) || "fullindex".equals(text)) {
+            return "index";
+        }
+        if ("normal_index".equals(text) || "normalindex".equals(text) || "factory_index".equals(text) || "factoryindex".equals(text)) {
+            return "normal_index";
+        }
+        if ("core".equals(text) || "core_index".equals(text) || "coreindex".equals(text)) {
+            return "core";
+        }
+        if ("core_name".equals(text) || "corename".equals(text) || "name".equals(text)) {
+            return "core_name";
+        }
+        return "auto";
+    }
+
+    public static class ThreadSlotStyle {
+        @Nullable public String id;
+        @Nullable public String match;
+        @Nullable public Integer index;
+        @Nullable public String name;
+        @Nullable public Integer x;
+        @Nullable public Integer y;
+        @Nullable public Integer width;
+        @Nullable public Integer height;
+        @Nullable public Boolean visible;
+        @Nullable public String page;
+        @Nullable public Integer priority;
+        @Nullable public Boolean showBackground;
+        @Nullable public Boolean showProgress;
+        @Nullable public Boolean showText;
+
+        public static ThreadSlotStyle copyOf(@Nullable ThreadSlotStyle source) {
+            ThreadSlotStyle copy = new ThreadSlotStyle();
+            if (source == null) {
+                return copy;
+            }
+            copy.id = source.id;
+            copy.match = source.match;
+            copy.index = source.index;
+            copy.name = source.name;
+            copy.x = source.x;
+            copy.y = source.y;
+            copy.width = source.width;
+            copy.height = source.height;
+            copy.visible = source.visible;
+            copy.page = source.page;
+            copy.priority = source.priority;
+            copy.showBackground = source.showBackground;
+            copy.showProgress = source.showProgress;
+            copy.showText = source.showText;
             return copy;
         }
     }
@@ -1461,6 +1572,16 @@ public final class MachineGuiStyleManager {
         @Nullable
         public Integer dragHeight;
         @Nullable
+        public Boolean closeOnOutsideClick;
+        @Nullable
+        public Boolean consumeOutsideClick;
+        @Nullable
+        public Boolean modalMask;
+        @Nullable
+        public Integer modalMaskColor;
+        @Nullable
+        public Boolean clampToScreen;
+        @Nullable
         public Integer x;
         @Nullable
         public Integer y;
@@ -1480,6 +1601,11 @@ public final class MachineGuiStyleManager {
                    && dragY == null
                    && dragWidth == null
                    && dragHeight == null
+                   && closeOnOutsideClick == null
+                   && consumeOutsideClick == null
+                   && modalMask == null
+                   && modalMaskColor == null
+                   && clampToScreen == null
                    && x == null
                    && y == null
                    && width == null
@@ -1500,6 +1626,11 @@ public final class MachineGuiStyleManager {
             copy.dragY = source.dragY;
             copy.dragWidth = source.dragWidth;
             copy.dragHeight = source.dragHeight;
+            copy.closeOnOutsideClick = source.closeOnOutsideClick;
+            copy.consumeOutsideClick = source.consumeOutsideClick;
+            copy.modalMask = source.modalMask;
+            copy.modalMaskColor = source.modalMaskColor;
+            copy.clampToScreen = source.clampToScreen;
             copy.x = source.x;
             copy.y = source.y;
             copy.width = source.width;
@@ -1687,6 +1818,8 @@ public final class MachineGuiStyleManager {
         @Nullable
         public Integer textColor;
         @Nullable
+        public String label;
+        @Nullable
         public TextAppearanceStyle labelTextStyle;
         @Nullable
         public TextAppearanceStyle valueTextStyle;
@@ -1719,6 +1852,7 @@ public final class MachineGuiStyleManager {
             copy.page = source.page;
             copy.showText = source.showText;
             copy.textColor = source.textColor;
+            copy.label = source.label;
             copy.labelTextStyle = TextAppearanceStyle.copyOf(source.labelTextStyle);
             copy.valueTextStyle = TextAppearanceStyle.copyOf(source.valueTextStyle);
             return copy;

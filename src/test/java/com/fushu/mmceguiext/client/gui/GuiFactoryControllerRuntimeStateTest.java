@@ -501,4 +501,30 @@ public class GuiFactoryControllerRuntimeStateTest {
         }
         throw new NoSuchFieldException(fieldName);
     }
+
+    @Test
+    public void emptyThreadPageDoesNotFallBackToTheScrollingQueue() throws Exception {
+        GuiFactoryControllerResizable gui = allocateGuiWithRuntimeDefaults();
+        MachineGuiStyleManager.ControllerStyle style = new MachineGuiStyleManager.ControllerStyle();
+        style.threadLayout = "slots";
+        MachineGuiStyleManager.ThreadSlotStyle slot = new MachineGuiStyleManager.ThreadSlotStyle();
+        slot.page = "other";
+        slot.x = 30;
+        slot.y = 4;
+        slot.width = 100;
+        slot.height = 20;
+        slot.match = "core";
+        style.threadSlots = Collections.singletonList(slot);
+        set(gui, "renderWidth", 110);
+        set(gui, "renderHeight", 64);
+        set(gui, "styleOverride", style);
+        assertEquals(true, invoke(gui, "isThreadSlotLayout"));
+        assertEquals(false, invoke(gui, "isThreadScrollbarVisible"));
+        assertTrue(((List<?>) invoke(gui, "getThreadSlots")).isEmpty());
+        set(gui, "activePageId", "other");
+        List<?> visible = (List<?>) invoke(gui, "getThreadSlots");
+        assertEquals(1, visible.size());
+        assertEquals(80, get(visible.get(0), "width"));
+        assertEquals(20, get(visible.get(0), "height"));
+    }
 }

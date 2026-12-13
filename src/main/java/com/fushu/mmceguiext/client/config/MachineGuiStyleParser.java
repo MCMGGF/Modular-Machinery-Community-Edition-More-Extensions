@@ -292,6 +292,8 @@ final class MachineGuiStyleParser {
             scope,
             "threadRowHeight"
         );
+        style.threadLayout = MachineGuiStyleManager.normalizeThreadLayout(getTrimmedString(node, result, scope, "threadLayout", "thread_layout"));
+        style.threadSlots = parseThreadSlots(node, result, scope);
         style.disableRightExtension = getBoolean(
             node,
             result,
@@ -505,6 +507,72 @@ final class MachineGuiStyleParser {
     }
 
     @Nullable
+    private static List<MachineGuiStyleManager.ThreadSlotStyle> parseThreadSlots(
+        JsonObject node,
+        MachineFileParseResult result,
+        String scope
+    ) {
+        MatchedElement match = findElement(node, "threadSlots", "thread_slots", "threadSlotList", "thread_slot_list");
+        if (match == null) {
+            return null;
+        }
+        if (!match.element.isJsonArray()) {
+            result.warnForMachine(scope, field(scope, match.key) + " must be an array.");
+            return null;
+        }
+
+        List<MachineGuiStyleManager.ThreadSlotStyle> slots = new ArrayList<MachineGuiStyleManager.ThreadSlotStyle>();
+        JsonArray array = match.element.getAsJsonArray();
+        int limit = cappedArraySize(array, result, scope, match.key, MAX_ARRAY_ENTRIES);
+        for (int i = 0; i < limit; i++) {
+            JsonElement child = array.get(i);
+            String itemScope = field(scope, match.key + "[" + i + "]");
+            if (child == null || !child.isJsonObject()) {
+                result.warnForMachine(scope, itemScope + " must be an object.");
+                continue;
+            }
+
+            JsonObject obj = child.getAsJsonObject();
+            Integer x = validateRangeInt(getInt(obj, result, itemScope, "x"), 0, MAX_COMPONENT_SIZE, result, itemScope, "x");
+            Integer y = validateRangeInt(getInt(obj, result, itemScope, "y"), 0, MAX_COMPONENT_SIZE, result, itemScope, "y");
+            Integer width = validateRangeInt(getInt(obj, result, itemScope, "width", "w"), 24, MAX_COMPONENT_SIZE, result, itemScope, "width");
+            Integer height = validateRangeInt(getInt(obj, result, itemScope, "height", "h"), 16, MAX_COMPONENT_SIZE, result, itemScope, "height");
+            if (x == null || y == null || width == null || height == null) {
+                result.warnForMachine(scope, itemScope + " is missing required fields x, y, width or height.");
+                continue;
+            }
+
+            MachineGuiStyleManager.ThreadSlotStyle slot = new MachineGuiStyleManager.ThreadSlotStyle();
+            slot.id = getTrimmedString(obj, result, itemScope, "id");
+            slot.match = MachineGuiStyleManager.normalizeThreadSlotMatch(getTrimmedString(obj, result, itemScope, "match", "type", "source"));
+            slot.index = validateRangeInt(getInt(obj, result, itemScope, "index", "idx"), -1, MAX_ARRAY_ENTRIES, result, itemScope, "index");
+            slot.name = getTrimmedString(obj, result, itemScope, "threadName", "thread_name", "coreName", "core_name", "name");
+            if (("index".equals(slot.match) || "normal_index".equals(slot.match))
+                && (slot.index == null || slot.index < 0)) {
+                result.warnForMachine(scope, itemScope + " needs a non-negative thread index.");
+                continue;
+            }
+            if ("core_name".equals(slot.match) && safeTrim(slot.name).isEmpty()) {
+                result.warnForMachine(scope, itemScope + " needs a threadName.");
+                continue;
+            }
+            slot.x = x;
+            slot.y = y;
+            slot.width = width;
+            slot.height = height;
+            slot.visible = getBoolean(obj, result, itemScope, "visible", "show", "enabled");
+            slot.page = getTrimmedString(obj, result, itemScope, "page", "pageId", "page_id", "tab", "state", "stateId", "state_id", "guiState", "gui_state");
+            slot.priority = getInt(obj, result, itemScope, "priority", "zIndex", "z_index", "z", "layer");
+            slot.showBackground = getBoolean(obj, result, itemScope, "showBackground", "show_background", "background");
+            slot.showProgress = getBoolean(obj, result, itemScope, "showProgress", "show_progress", "progress");
+            slot.showText = getBoolean(obj, result, itemScope, "showText", "show_text", "text");
+            slots.add(slot);
+        }
+
+        return slots.isEmpty() ? null : slots;
+    }
+
+    @Nullable
     private static MachineGuiStyleManager.ThreadScrollbarStyle parseThreadScrollbar(
         JsonObject node,
         MachineFileParseResult result,
@@ -647,7 +715,8 @@ final class MachineGuiStyleParser {
             text.page = getTrimmedString(obj, result, itemScope, "page", "pageId", "page_id", "tab", "state", "stateId", "state_id", "guiState", "gui_state");
             text.align = normalizeTextAlign(getTrimmedString(obj, result, itemScope, "align", "alignment", "textAlign", "text_align"));
             text.charSpacing = getCharSpacing(obj, result, itemScope, "charSpacing", "characterSpacing", "letterSpacing", "char_spacing", "letter_spacing");
-            text.textStyle = parseTextAppearance(obj, result, itemScope);
+            text.textStyle = TextAppearanceStyle.fromFlatAndNested(text.scale, text.color, text.shadow,
+                text.align, text.charSpacing, parseTextAppearance(obj, result, itemScope));
             texts.add(text);
         }
 
@@ -1131,6 +1200,7 @@ final class MachineGuiStyleParser {
             slider.page = getTrimmedString(obj, result, itemScope, "page", "pageId", "page_id", "tab", "state", "stateId", "state_id", "guiState", "gui_state");
             slider.showText = getBoolean(obj, result, itemScope, "showText", "show_text", "displayText", "display_text");
             slider.textColor = getColor(obj, result, itemScope, "textColor", "text_color");
+            slider.label = getTrimmedString(obj, result, itemScope, "label");
             slider.labelTextStyle = parseTextAppearance(obj, result, itemScope, "labelTextStyle", "label_text_style", "labelFontStyle", "label_font_style");
             slider.valueTextStyle = parseTextAppearance(obj, result, itemScope, "valueTextStyle", "value_text_style", "valueFontStyle", "value_font_style");
             sliders.add(slider);
@@ -2062,6 +2132,11 @@ final class MachineGuiStyleParser {
         subGui.dragY = getInt(obj, result, scope, "dragY", "drag_y", "dragHandleY", "drag_handle_y");
         subGui.dragWidth = validateRangeInt(getInt(obj, result, scope, "dragWidth", "drag_width", "dragHandleWidth", "drag_handle_width"), 1, MAX_COMPONENT_SIZE, result, scope, "dragWidth");
         subGui.dragHeight = validateRangeInt(getInt(obj, result, scope, "dragHeight", "drag_height", "dragHandleHeight", "drag_handle_height"), 1, MAX_COMPONENT_SIZE, result, scope, "dragHeight");
+        subGui.closeOnOutsideClick = getBoolean(obj, result, scope, "closeOnOutsideClick", "close_on_outside_click", "outsideClickClose", "outside_click_close");
+        subGui.consumeOutsideClick = getBoolean(obj, result, scope, "consumeOutsideClick", "consume_outside_click", "blockOutsideClick", "block_outside_click");
+        subGui.modalMask = getBoolean(obj, result, scope, "modalMask", "modal_mask", "backdrop", "dimBackground", "dim_background");
+        subGui.modalMaskColor = getColor(obj, result, scope, "modalMaskColor", "modal_mask_color", "backdropColor", "backdrop_color", "maskColor", "mask_color");
+        subGui.clampToScreen = getBoolean(obj, result, scope, "clampToScreen", "clamp_to_screen", "keepInsideScreen", "keep_inside_screen");
         subGui.x = getInt(obj, result, scope, "x");
         subGui.y = getInt(obj, result, scope, "y");
         subGui.width = validateRangeInt(getInt(obj, result, scope, "width", "w", "guiWidth", "gui_width"), 1, MAX_COMPONENT_SIZE, result, scope, "width");
@@ -2736,11 +2811,6 @@ final class MachineGuiStyleParser {
     }
 
     @Nullable
-    private static Float getLineSpacing(JsonObject obj, MachineFileParseResult result, String scope, String... keys) {
-        return getFloat(obj, result, scope, keys);
-    }
-
-    @Nullable
     private static String normalizeProgressBarDirection(
         @Nullable String raw,
         MachineFileParseResult result,
@@ -2937,6 +3007,18 @@ final class MachineGuiStyleParser {
     }
 
     @Nullable
+    private static Float normalizePositiveScale(@Nullable Float value) {
+        if (value == null) {
+            return null;
+        }
+        float scale = value.floatValue();
+        if (!Float.isFinite(scale)) {
+            return null;
+        }
+        return Float.valueOf(Math.max(0.01F, scale));
+    }
+
+    @Nullable
     private static String normalizeDynamicFillDirection(
         @Nullable String raw,
         MachineFileParseResult result,
@@ -2972,18 +3054,6 @@ final class MachineGuiStyleParser {
         }
         result.warnForMachine(scope, field(scope, "renderer.mode") + " must be pie or ring.");
         return null;
-    }
-
-    @Nullable
-    private static Float normalizePositiveScale(@Nullable Float value) {
-        if (value == null) {
-            return null;
-        }
-        float scale = value.floatValue();
-        if (!Float.isFinite(scale)) {
-            return null;
-        }
-        return Float.valueOf(Math.max(0.01F, scale));
     }
 
     @Nullable
