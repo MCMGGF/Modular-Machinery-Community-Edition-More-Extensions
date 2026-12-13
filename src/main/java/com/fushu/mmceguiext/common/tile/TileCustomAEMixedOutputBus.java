@@ -1715,7 +1715,7 @@ public class TileCustomAEMixedOutputBus extends TileColorableMachineComponent im
             }
             GasStack slotDrawn = drawn == null
                 ? this.gasTanks.removeGas(slot, remaining, !doTransfer)
-                : this.gasTanks.removeGas(slot, drawn.withAmount(remaining), !doTransfer);
+                : this.gasTanks.removeGas(slot, drawn.copy().withAmount(remaining), !doTransfer);
             if (slotDrawn == null || slotDrawn.amount <= 0) {
                 continue;
             }
