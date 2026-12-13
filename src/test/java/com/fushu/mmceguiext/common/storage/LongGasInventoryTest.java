@@ -4,6 +4,7 @@ import com.mekeng.github.common.me.inventory.impl.GasInventory;
 import mekanism.api.gas.Gas;
 import mekanism.api.gas.GasRegistry;
 import mekanism.api.gas.GasStack;
+import mekanism.api.gas.GasTank;
 import github.kasuminova.mmce.common.util.GasInventoryHandler;
 import net.minecraft.nbt.NBTTagCompound;
 import org.junit.BeforeClass;
@@ -85,7 +86,11 @@ public class LongGasInventoryTest {
     @Test
     public void importsRealLegacyTanksAndRetainsOverflowAcrossSaveAndReload() {
         GasInventory legacy = new GasInventory(3, 400_000);
-        legacy.setGas(2, new GasStack(oxygen, 365_000));
+        // A plain Mekanism tank allows the real GasInventory serializer to
+        // run without booting AE's network notification infrastructure.
+        GasTank tank = new GasTank(400_000);
+        tank.setGas(new GasStack(oxygen, 365_000));
+        legacy.getTanks()[2] = tank;
         LongGasInventory migrated = new LongGasInventory(3, 500);
         migrated.loadLegacy(legacy.save());
         assertNull(migrated.getGasStack(0));

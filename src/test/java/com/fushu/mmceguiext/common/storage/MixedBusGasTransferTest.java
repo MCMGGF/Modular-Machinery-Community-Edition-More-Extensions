@@ -2,6 +2,7 @@ package com.fushu.mmceguiext.common.storage;
 
 import com.fushu.mmceguiext.common.tile.TileCustomAEMixedInputBus;
 import com.fushu.mmceguiext.common.tile.TileCustomAEMixedOutputBus;
+import com.mekeng.github.common.me.inventory.impl.GasInventory;
 import mekanism.api.gas.Gas;
 import mekanism.api.gas.GasStack;
 import net.minecraft.init.Bootstrap;
@@ -38,6 +39,9 @@ public class MixedBusGasTransferTest {
             inventory.setGasLong(1, new GasStack(oxygen, 1), 200L);
             inventory.setGasLong(2, new GasStack(hydrogen, 1), 50L);
             set(bus, "gasTanks", inventory);
+            if (busType == TileCustomAEMixedInputBus.class) {
+                set(bus, "gasConfig", new GasInventory(3));
+            }
             set(bus, "activeGasSlots", 3);
             set(bus, "definitionId", "");
             Method draw = busType.getDeclaredMethod("drawActiveGas", int.class, boolean.class);

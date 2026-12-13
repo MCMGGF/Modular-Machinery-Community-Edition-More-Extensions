@@ -30,13 +30,18 @@ public final class LongGasInventory extends GasInventory {
     private long capacity;
 
     public LongGasInventory(int slotCount, long capacity, @Nullable IGasInventoryHost host) {
-        super(Math.max(1, slotCount), toLegacyAmount(sanitizeCapacity(capacity)));
+        // GasInventory's concrete type is part of the bus API. Its notifying
+        // tanks would send changes even on a read-only refresh of the view.
+        super(0, 1);
         int slots = Math.max(1, slotCount);
         this.prototypes = new GasStack[slots];
         this.amounts = new long[slots];
-        this.legacyViews = super.getTanks();
+        this.legacyViews = new GasTank[slots];
         this.host = host;
         this.capacity = sanitizeCapacity(capacity);
+        for (int i = 0; i < slots; i++) {
+            this.legacyViews[i] = new GasTank(toLegacyAmount(this.capacity));
+        }
     }
 
     public LongGasInventory(int slotCount, long capacity) {

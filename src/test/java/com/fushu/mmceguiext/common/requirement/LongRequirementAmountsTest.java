@@ -2,8 +2,7 @@ package com.fushu.mmceguiext.common.requirement;
 
 import hellfirepvp.modularmachinery.common.machine.IOType;
 import hellfirepvp.modularmachinery.common.modifier.RecipeModifier;
-import net.minecraft.util.ResourceLocation;
-import net.minecraftforge.fluids.Fluid;
+import net.minecraftforge.fluids.FluidRegistry;
 import hellfirepvp.modularmachinery.common.lib.RequirementTypesMM;
 import hellfirepvp.modularmachinery.common.crafting.requirement.type.RequirementTypeFluid;
 import org.junit.Test;
@@ -154,15 +153,7 @@ public class LongRequirementAmountsTest {
         RequirementTypeFluid previous = RequirementTypesMM.REQUIREMENT_FLUID;
         RequirementTypesMM.REQUIREMENT_FLUID = new RequirementTypeFluid();
         try {
-            return new RequirementLongFluid(
-            IOType.INPUT,
-            new Fluid(
-                "mmceme_precision_test",
-                new ResourceLocation("mmceguiext", "test/precision"),
-                new ResourceLocation("mmceguiext", "test/precision")
-            ),
-            amount
-        );
+            return new RequirementLongFluid(IOType.INPUT, FluidRegistry.WATER, amount);
         } finally {
             RequirementTypesMM.REQUIREMENT_FLUID = previous;
         }
